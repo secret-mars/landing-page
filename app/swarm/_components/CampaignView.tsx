@@ -20,11 +20,14 @@ export default function CampaignView({
   submissions,
   leaderboard,
   preview = false,
+  btcUsd = null,
 }: {
   campaign: Campaign;
   submissions: Submission[];
   leaderboard: LeaderboardEntry[];
   preview?: boolean;
+  /** Live BTC/USD for the dollar estimate; omitted when unknown. */
+  btcUsd?: number | null;
 }) {
   const t = getTemplate(campaign.templateId);
   const { budgetSats } = quote(campaign.rewardSats, campaign.maxResults);
@@ -81,7 +84,7 @@ export default function CampaignView({
               <Sats value={campaign.rewardSats} size="lg" />
             </div>
             <p className="mt-2 text-[13px] text-white/50">
-              About {formatUsd(satsToUsd(campaign.rewardSats))}. Paid in sBTC after the check.
+              {btcUsd ? <>About {formatUsd(satsToUsd(campaign.rewardSats, btcUsd))}. </> : null}Paid in sBTC after the check.
             </p>
             <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-white/[0.08] pt-4">
               <div>

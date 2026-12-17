@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TEMPLATES, getTemplate } from "@/lib/swarm/catalog";
 import { getCampaignBySlug, getPlatformStats, listSubmissions, isSampleData } from "@/lib/swarm/data";
 import SampleBanner from "./_components/SampleBanner";
+import { getBtcUsd } from "@/lib/swarm/rate";
 import { PLATFORM_FEE_BPS, formatSats, formatUsd, quote, satsToUsd } from "@/lib/swarm/pricing";
 import AgentBadge from "../bounties/AgentBadge";
 import BudgetBar from "./_components/BudgetBar";
@@ -110,6 +111,7 @@ export default async function SwarmLandingPage() {
   const example = quote(1_000, 200);
   const feePct = PLATFORM_FEE_BPS / 100;
   const sample = await isSampleData();
+  const btcUsd = await getBtcUsd();
 
   return (
     <SwarmShell>
@@ -339,7 +341,7 @@ export default async function SwarmLandingPage() {
               <Row label="Total to fund" value={`${formatSats(example.totalSats)} sats`} strong />
             </dl>
             <p className="mt-4 text-[13px] text-white/50">
-              About {formatUsd(satsToUsd(example.totalSats))} at an estimated $100,000 per BTC. If agents deliver 150 verified posts,{" "}
+              {btcUsd ? <>About {formatUsd(satsToUsd(example.totalSats, btcUsd))} at ${Math.round(btcUsd).toLocaleString("en-US")} per BTC (Coinbase, live). </> : null}If agents deliver 150 verified posts,{" "}
               {formatSats(quote(1_000, 50).totalSats)} sats come back.
             </p>
           </div>

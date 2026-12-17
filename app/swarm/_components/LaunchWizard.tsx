@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useContext, createContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import CopyButton from "../../components/CopyButton";
 import { PAYMENT_METHODS, TEMPLATES, getTemplate, isTemplateId, paymentMemo } from "@/lib/swarm/catalog";
 import {
-  BTC_USD_ESTIMATE,
   PLATFORM_FEE_BPS,
   REWARD_MIN_SATS,
   SATS_PER_BTC,
@@ -33,6 +32,9 @@ import { ArrowIcon } from "./ui";
 
 const STEPS = ["Template", "Task", "Budget", "Preview", "Payment"] as const;
 type Step = 1 | 2 | 3 | 4 | 5;
+
+/** Live BTC/USD (Coinbase) for dollar estimates; null until loaded or when unavailable. */
+const BtcUsdContext = createContext<number | null>(null);
 
 /** What POST /api/swarm/campaigns returns on success. */
 interface CreatedCampaign {
@@ -114,6 +116,17 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
   const [created, setCreated] = useState<CreatedCampaign | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [btcUsd, setBtcUsd] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/swarm/rate")
+      .then((r) => r.json() as Promise<{ btcUsd?: number | null }>)
+      .then((d) => live && typeof d.btcUsd === "number" && setBtcUsd(d.btcUsd))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
@@ -226,8 +239,9 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
   const q = quote(reward, results);
 
   return (
-    <div>
-      <Stepper step={step} furthest={furthest} onSelect={selectStep} />
+    <BtcUsdContext.Provider value={btcUsd}>
+      <div>
+        <Stepper step={step} furthest={furthest} onSelect={selectStep} />
 
       <form onSubmit={onSubmit} noValidate className="mt-8 max-md:mt-6">
         <div className="mb-6">
@@ -280,7 +294,8 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
           )}
         </div>
       </form>
-    </div>
+      </div>
+    </BtcUsdContext.Provider>
   );
 }
 
@@ -656,6 +671,7 @@ function BudgetStep({
   noun: string;
   q: ReturnType<typeof quote>;
 }) {
+  const btcUsd = useContext(BtcUsdContext);
   const presets = Array.from(new Set([Math.max(REWARD_MIN_SATS, Math.round(typical / 2)), typical, typical * 2]));
   const feePct = PLATFORM_FEE_BPS / 100;
   const perResult = q.maxResults > 0 ? Math.ceil(q.totalSats / q.maxResults) : 0;
@@ -716,8 +732,14 @@ function BudgetStep({
           </div>
         </dl>
         <p className="mt-4 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-[13px] text-white/60">
-          About <span className="tabular-nums text-white/85">{formatUsd(satsToUsd(q.totalSats))}</span>. Estimate at $
-          {BTC_USD_ESTIMATE.toLocaleString("en-US")} per BTC; the exact amount is set when you pay.
+          {btcUsd ? (
+            <>
+              About <span className="tabular-nums text-white/85">{formatUsd(satsToUsd(q.totalSats, btcUsd))}</span> at $
+              {Math.round(btcUsd).toLocaleString("en-US")} per BTC (Coinbase, live); the exact amount is set when you pay.
+            </>
+          ) : (
+            "The dollar amount is set at the live BTC price when you pay."
+          )}
         </p>
         {perResult > 0 && (
           <p className="mt-3 text-[13px] text-white/50">
@@ -766,6 +788,7 @@ function draftCampaign(draft: CampaignDraft, id: string, startedAt: number): Cam
 }
 
 function PreviewStep({ draft, campaignId, startedAt }: { draft: CampaignDraft; campaignId: string; startedAt: number }) {
+  const btcUsd = useContext(BtcUsdContext);
   const campaign = draftCampaign(draft, campaignId, startedAt);
   return (
     <div className="overflow-hidden rounded-3xl border border-dashed border-[#7DA2FF]/40">
@@ -774,7 +797,7 @@ function PreviewStep({ draft, campaignId, startedAt }: { draft: CampaignDraft; c
         <span className="text-white/50">Counters start at zero</span>
       </div>
       <div className="p-6 max-md:p-4">
-        <CampaignView campaign={campaign} submissions={[]} leaderboard={[]} preview />
+        <CampaignView campaign={campaign} submissions={[]} leaderboard={[]} preview btcUsd={btcUsd} />
       </div>
     </div>
   );
@@ -801,9 +824,10 @@ function PaymentStep({
   created: CreatedCampaign | null;
   submitError: string | null;
 }) {
+  const btcUsd = useContext(BtcUsdContext);
   const memo = paymentMemo(campaignId);
   const method = PAYMENT_METHODS.find((m) => m.id === draft.paymentMethod);
-  const usd = formatUsd(satsToUsd(q.totalSats));
+  const usd = btcUsd ? formatUsd(satsToUsd(q.totalSats, btcUsd)) : null;
   const btc = (q.totalSats / SATS_PER_BTC).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
 
   const amount =
@@ -814,7 +838,7 @@ function PaymentStep({
       </>
     ) : (
       <>
-        Quoted at a live rate when you confirm. <span className="text-white/50">About {usd}.</span>
+        Quoted at a live rate when you confirm.{usd && <span className="text-white/50"> About {usd}.</span>}
       </>
     );
 

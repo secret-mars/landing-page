@@ -439,6 +439,7 @@ export async function dbPayoutTarget(db: D1Database, submissionId: string) {
 
 export interface RefundItem {
   campaignId: string;
+  /** "stripe:{payment_intent}" for card-funded campaigns: refund those in Stripe, in USD, pro rata. */
   title: string;
   /** Address the campaign was funded from; the refund goes back there. */
   refundTo: string;
@@ -457,17 +458,19 @@ export async function dbRefundQueue(db: D1Database, now: Date = new Date()): Pro
     .prepare(
       `SELECT c.id, c.title, c.reward_sats, c.max_results, c.total_sats,
               (SELECT sender FROM fundings f WHERE f.campaign_id = c.id ORDER BY confirmed_at LIMIT 1) AS sender,
-              (SELECT COALESCE(SUM(CAST(amount AS INTEGER)), 0) FROM fundings f WHERE f.campaign_id = c.id) AS funded,
+              (SELECT COALESCE(SUM(CAST(amount AS INTEGER)), 0) FROM fundings f WHERE f.campaign_id = c.id AND f.asset = 'sbtc') AS funded,
+              (SELECT COUNT(*) FROM fundings f WHERE f.campaign_id = c.id AND f.asset = 'sbtc') AS sbtc_fundings,
               (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'verified') AS verified,
               (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'pending') AS pending
        FROM campaigns c WHERE c.status = 'ended' AND c.refund_txid IS NULL`
     )
-    .all<{ id: string; title: string; reward_sats: number; max_results: number; total_sats: number; sender: string | null; funded: number; verified: number; pending: number }>();
+    .all<{ id: string; title: string; reward_sats: number; max_results: number; total_sats: number; sender: string | null; funded: number; sbtc_fundings: number; verified: number; pending: number }>();
   const out: RefundItem[] = [];
   for (const r of results) {
     if (!r.sender || r.pending > 0) continue;
-    const amount =
-      refundSats(quote(r.reward_sats, r.max_results), r.verified) + Math.max(0, r.funded - r.total_sats);
+    // Overpayment only counts for sBTC funding (card fundings are stored in US cents).
+    const over = r.sbtc_fundings > 0 ? Math.max(0, r.funded - r.total_sats) : 0;
+    const amount = refundSats(quote(r.reward_sats, r.max_results), r.verified) + over;
     if (amount <= 0) continue;
     out.push({ campaignId: r.id, title: r.title, refundTo: r.sender, amountSats: amount, memo: `SWRM:${r.id}` });
   }

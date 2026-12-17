@@ -7,7 +7,6 @@ export const PLATFORM_FEE_BPS = 1000;
  * Fixed BTC/USD rate used only for "approx $" hints in the UI. Never used to
  * charge anyone: card and stablecoin amounts are quoted live at payment time.
  */
-export const BTC_USD_ESTIMATE = 100_000;
 
 export const SATS_PER_BTC = 100_000_000;
 
@@ -34,7 +33,7 @@ export function refundSats(q: Quote, verifiedResults: number): number {
   return quote(q.rewardSats, q.maxResults - used).totalSats;
 }
 
-export function satsToUsd(sats: number, btcUsd: number = BTC_USD_ESTIMATE): number {
+export function satsToUsd(sats: number, btcUsd: number): number {
   return (sats / SATS_PER_BTC) * btcUsd;
 }
 
