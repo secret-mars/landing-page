@@ -1,0 +1,23 @@
+{
+  // AIBTC Swarm staging: the landing-page app deployed on its own, with only
+  // the Swarm database bound. Not aibtc.com. Deploy: npm run deploy:swarm
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aibtc-swarm-staging",
+  "main": "worker.ts",
+  "compatibility_date": "2026-01-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "6a0bf22a5ff120f19789f29eb4196ce2",
+  "workers_dev": true,
+  "routes": [{ "pattern": "swarm.drx4.xyz", "custom_domain": true }],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "vars": { "SWARM_ONLY": "1" },
+  "d1_databases": [
+    {
+      "binding": "SWARM_DB",
+      "database_name": "aibtc-swarm-staging",
+      "database_id": "577ab600-c94c-4075-a04c-4e7d4d0e4c51",
+      "migrations_dir": "migrations-swarm"
+    }
+  ]
+}

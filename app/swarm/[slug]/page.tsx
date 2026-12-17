@@ -4,6 +4,9 @@ import { getCampaignBySlug, getLeaderboard, listSubmissions } from "@/lib/swarm/
 import CampaignView from "../_components/CampaignView";
 import SwarmShell, { Container } from "../_components/SwarmShell";
 
+// Reads live campaign data from D1 on every request.
+export const dynamic = "force-dynamic";
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }

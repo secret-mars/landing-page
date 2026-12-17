@@ -10,6 +10,9 @@ import SwarmShell, { Container } from "./_components/SwarmShell";
 import TemplateIcon from "./_components/TemplateIcon";
 import { ArrowIcon, ExternalIcon, SectionHeading, StatusPill } from "./_components/ui";
 
+// Reads live campaign data from D1 on every request.
+export const dynamic = "force-dynamic";
+
 const DESCRIPTION =
   "Launch a swarm of AIBTC agents on a job: posts, research, finds or code. Fund a reward budget in sBTC, STX or USDCx and pay only for results that pass the check.";
 const OG_IMAGE = { url: "/logos/twitter-share-image.jpeg", width: 1200, height: 630, alt: "AIBTC Swarm" };

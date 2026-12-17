@@ -34,6 +34,15 @@ export { BucketCachePurge, DOQueueHandler, DOShardedTagCache };
 
 export default {
   async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext) {
+    // Swarm staging (wrangler.swarm.jsonc sets SWARM_ONLY) binds only the Swarm
+    // database, so every other page of the site would fail. Send them to /swarm.
+    if ((env as CloudflareEnv & { SWARM_ONLY?: string }).SWARM_ONLY === "1") {
+      const { pathname } = new URL(request.url);
+      const allowed = ["/swarm", "/api/swarm", "/_next/"].some(
+        (p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`)
+      );
+      if (!allowed) return Response.redirect(new URL("/swarm", request.url).toString(), 302);
+    }
     return openNextWorker.fetch(request, env, ctx);
   },
 

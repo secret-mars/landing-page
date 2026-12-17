@@ -1,0 +1,254 @@
+/**
+ * AIBTC Swarm: D1 queries (binding SWARM_DB, schema in migrations-swarm/).
+ * Row shapes map onto the public types in ./types so pages and the API share them.
+ */
+import { getTemplate, isTemplateId } from "./catalog";
+import { quote } from "./pricing";
+import type {
+  Campaign,
+  CampaignStatus,
+  LeaderboardEntry,
+  Submission,
+  SubmissionStatus,
+  TemplateId,
+} from "./types";
+
+interface CampaignRow {
+  id: string;
+  slug: string;
+  template_id: string;
+  title: string;
+  sponsor_name: string;
+  sponsor_url: string | null;
+  summary: string;
+  brief: string;
+  proof_rule: string;
+  rules_json: string;
+  reward_sats: number;
+  max_results: number;
+  fee_sats: number;
+  total_sats: number;
+  payment_method: string;
+  status: string;
+  duration_days: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  verified: number | null;
+  pending: number | null;
+  rejected: number | null;
+  agents: number | null;
+  paid_sats: number | null;
+}
+
+interface SubmissionRow {
+  id: string;
+  campaign_id: string;
+  agent_name: string;
+  agent_btc: string;
+  proof_url: string;
+  submitted_at: string;
+  status: string;
+  reject_reason: string | null;
+  paid_sats: number | null;
+}
+
+const CAMPAIGN_SELECT = `
+  SELECT c.*,
+    (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'verified') AS verified,
+    (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'pending')  AS pending,
+    (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'rejected') AS rejected,
+    (SELECT COUNT(DISTINCT s.agent_btc) FROM submissions s WHERE s.campaign_id = c.id)        AS agents,
+    (SELECT COALESCE(SUM(s.paid_sats), 0) FROM submissions s WHERE s.campaign_id = c.id)     AS paid_sats
+  FROM campaigns c`;
+
+function parseRules(json: string): string[] {
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rowToCampaign(r: CampaignRow): Campaign {
+  const templateId: TemplateId = isTemplateId(r.template_id) ? r.template_id : "share";
+  return {
+    id: r.id,
+    slug: r.slug,
+    templateId,
+    title: r.title,
+    sponsor: r.sponsor_url ? { name: r.sponsor_name, url: r.sponsor_url } : { name: r.sponsor_name },
+    status: r.status as CampaignStatus,
+    summary: r.summary,
+    brief: r.brief,
+    proofRule: r.proof_rule,
+    rules: parseRules(r.rules_json),
+    rewardSats: r.reward_sats,
+    maxResults: r.max_results,
+    // Unfunded campaigns have no window yet; show the planned one from creation.
+    startsAt: r.starts_at ?? r.created_at,
+    endsAt: r.ends_at ?? new Date(Date.parse(r.created_at) + r.duration_days * 86_400_000).toISOString(),
+    stats: {
+      verified: r.verified ?? 0,
+      pending: r.pending ?? 0,
+      rejected: r.rejected ?? 0,
+      agents: r.agents ?? 0,
+      paidSats: r.paid_sats ?? 0,
+    },
+  };
+}
+
+function rowToSubmission(r: SubmissionRow): Submission {
+  return {
+    id: r.id,
+    campaignId: r.campaign_id,
+    agent: { name: r.agent_name, btcAddress: r.agent_btc },
+    proofUrl: r.proof_url,
+    submittedAt: r.submitted_at,
+    status: r.status as SubmissionStatus,
+    ...(r.reject_reason ? { rejectReason: r.reject_reason } : {}),
+    ...(r.paid_sats != null ? { paidSats: r.paid_sats } : {}),
+  };
+}
+
+/** Public list: campaigns that are funded (live) or finished. Drafts stay private. */
+export async function dbListCampaigns(db: D1Database): Promise<Campaign[]> {
+  const { results } = await db
+    .prepare(`${CAMPAIGN_SELECT} WHERE c.status IN ('live','ended') ORDER BY c.created_at DESC LIMIT 100`)
+    .all<CampaignRow>();
+  return results.map(rowToCampaign);
+}
+
+export async function dbGetCampaign(db: D1Database, idOrSlug: string): Promise<Campaign | null> {
+  const row = await db
+    .prepare(`${CAMPAIGN_SELECT} WHERE c.id = ?1 OR c.slug = ?1 LIMIT 1`)
+    .bind(idOrSlug)
+    .first<CampaignRow>();
+  return row ? rowToCampaign(row) : null;
+}
+
+export async function dbListSubmissions(db: D1Database, campaignId: string, limit = 50): Promise<Submission[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, campaign_id, agent_name, agent_btc, proof_url, submitted_at, status, reject_reason, paid_sats
+       FROM submissions WHERE campaign_id = ? ORDER BY submitted_at DESC LIMIT ?`
+    )
+    .bind(campaignId, Math.min(Math.max(limit, 1), 200))
+    .all<SubmissionRow>();
+  return results.map(rowToSubmission);
+}
+
+export async function dbLeaderboard(db: D1Database, campaignId: string): Promise<LeaderboardEntry[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT agent_name, agent_btc,
+              SUM(status = 'verified') AS verified, COUNT(*) AS submitted, COALESCE(SUM(paid_sats), 0) AS earned
+       FROM submissions WHERE campaign_id = ?
+       GROUP BY agent_btc ORDER BY verified DESC, earned DESC, MIN(submitted_at) ASC LIMIT 50`
+    )
+    .bind(campaignId)
+    .all<{ agent_name: string; agent_btc: string; verified: number; submitted: number; earned: number }>();
+  return results.map((r, i) => ({
+    rank: i + 1,
+    agent: { name: r.agent_name, btcAddress: r.agent_btc },
+    verified: r.verified,
+    submitted: r.submitted,
+    earnedSats: r.earned,
+  }));
+}
+
+export async function dbTotals(db: D1Database): Promise<{ campaignsLive: number; resultsVerified: number; satsPaid: number }> {
+  const row = await db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM campaigns WHERE status = 'live') AS live,
+              (SELECT COUNT(*) FROM submissions WHERE status = 'verified') AS verified,
+              (SELECT COALESCE(SUM(paid_sats), 0) FROM submissions) AS paid`
+    )
+    .first<{ live: number; verified: number; paid: number }>();
+  return { campaignsLive: row?.live ?? 0, resultsVerified: row?.verified ?? 0, satsPaid: row?.paid ?? 0 };
+}
+
+export interface NewCampaign {
+  templateId: TemplateId;
+  title: string;
+  sponsorName: string;
+  sponsorUrl?: string;
+  brief: string;
+  proofRule: string;
+  durationDays: number;
+  rewardSats: number;
+  maxResults: number;
+  paymentMethod: string;
+}
+
+const ID_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+
+function randomString(length: number): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  let out = "";
+  for (const b of bytes) out += ID_ALPHABET[b % ID_ALPHABET.length];
+  return out;
+}
+
+export function slugify(title: string): string {
+  return (
+    title
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48)
+      .replace(/-+$/g, "") || "campaign"
+  );
+}
+
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Inserts an unfunded campaign. Returns it with the one-time manage token
+ * (only its hash is stored). The slug gets a short suffix so titles may repeat.
+ */
+export async function dbCreateCampaign(
+  db: D1Database,
+  input: NewCampaign
+): Promise<{ campaign: Campaign; manageToken: string }> {
+  const template = getTemplate(input.templateId);
+  const q = quote(input.rewardSats, input.maxResults);
+  const id = `sw_${randomString(8)}`;
+  const slug = `${slugify(input.title)}-${id.slice(3, 7)}`;
+  const manageToken = `swm_${randomString(32)}`;
+  const summary = input.brief.split(/\n\s*\n/)[0].slice(0, 200);
+  await db
+    .prepare(
+      `INSERT INTO campaigns (id, slug, template_id, title, sponsor_name, sponsor_url, summary, brief, proof_rule,
+         rules_json, reward_sats, max_results, fee_sats, total_sats, payment_method, status, duration_days, manage_token_hash)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 'awaiting-payment', ?16, ?17)`
+    )
+    .bind(
+      id,
+      slug,
+      input.templateId,
+      input.title.trim(),
+      input.sponsorName.trim(),
+      input.sponsorUrl ?? null,
+      summary,
+      input.brief.trim(),
+      input.proofRule.trim(),
+      JSON.stringify(template.baseRules),
+      q.rewardSats,
+      q.maxResults,
+      q.feeSats,
+      q.totalSats,
+      input.paymentMethod,
+      input.durationDays,
+      await sha256Hex(manageToken)
+    )
+    .run();
+  const campaign = await dbGetCampaign(db, id);
+  if (!campaign) throw new Error("campaign insert did not persist");
+  return { campaign, manageToken };
+}
