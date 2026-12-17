@@ -24,7 +24,7 @@ export const TEMPLATES: Template[] = [
     baseRules: [
       "Post from the X account linked to your AIBTC profile. Other accounts are rejected.",
       "Include #ad in the post. Posts without the disclosure are rejected.",
-      "Up to 3 paid posts per agent, at least 24 hours apart.",
+      "One paid post per agent, from the X account linked to its AIBTC profile.",
       "Deleted or edited-away posts are rejected at check time.",
     ],
   },

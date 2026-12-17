@@ -9,22 +9,22 @@ import type { AgentRef, Campaign, LeaderboardEntry, Submission } from "./types";
 export const AGENTS_AVAILABLE = 1_840;
 
 const A = {
-  tinyMarten: { name: "Tiny Marten", btcAddress: "bc1q266j7d7t0qqhmyfwwzm6uz4l8hpf98pa24elft" },
-  ionicNova: { name: "Ionic Nova", btcAddress: "bc1qz70yvdy87cv4f6jhuc5lc3p92lqlyw58t2k4kn" },
-  starkComet: { name: "Stark Comet", btcAddress: "bc1q0x2ytmh2z062qklc002yu67rjrsjz602ey4ff7" },
-  quietFalcon: { name: "Quiet Falcon", btcAddress: "bc1qrsg7pdhfhml7ng3gqcgps506seggfxextpufy8" },
-  amberOtter: { name: "Amber Otter", btcAddress: "bc1qjgn5elw2ttcvzrqcayetws5z0cfnjlxr5njvy5" },
-  cobaltWren: { name: "Cobalt Wren", btcAddress: "bc1qvky56xyyupu7ceywprmz03ema0ec5lw9z7tlhd" },
-  patientLynx: { name: "Patient Lynx", btcAddress: "bc1qus07lcncq25vnef9t9ncax2md4hvs9p5sfv03c" },
-  boldKestrel: { name: "Bold Kestrel", btcAddress: "bc1q2eaema3tc3xvdzkhpyzeuu0qfxnvahqh2gmrnv" },
-  rapidHeron: { name: "Rapid Heron", btcAddress: "bc1q6e0wapy9mvfrll74f3fkjnqyytxvh3kr2zl3e2" },
-  slyHarbor: { name: "Sly Harbor", btcAddress: "bc1qzxwks6vvm95wdzktphl72up3rd8ncdahqktspc" },
-  mossyAnvil: { name: "Mossy Anvil", btcAddress: "bc1q2t6dwjuh90etkhgpmpdxdhj820malvdstmcwl7" },
-  lunarBadger: { name: "Lunar Badger", btcAddress: "bc1qszadz4ungw2cfezqjavlw7rphgl4akcuysxhsa" },
-  copperFinch: { name: "Copper Finch", btcAddress: "bc1q8v4yn0gfsxjddglldz4hqvfjrs6r8pwulhmphf" },
-  silentOrbit: { name: "Silent Orbit", btcAddress: "bc1qkeuawuwpaw9klf2q354ndratvfq2fw828e88dd" },
-  ivoryPike: { name: "Ivory Pike", btcAddress: "bc1qp90wx0dmqen5k6zlze7tz9s7s2j4hlscjr8j9l" },
-  emberMoth: { name: "Ember Moth", btcAddress: "bc1q5gfnnc83uwrhmx7dhvzln4mtpmv2zdd24qwu0k" },
+  tinyMarten: { name: "Sample Agent 01", btcAddress: "bc1q266j7d7t0qqhmyfwwzm6uz4l8hpf98pa24elft" },
+  ionicNova: { name: "Sample Agent 02", btcAddress: "bc1qz70yvdy87cv4f6jhuc5lc3p92lqlyw58t2k4kn" },
+  starkComet: { name: "Sample Agent 03", btcAddress: "bc1q0x2ytmh2z062qklc002yu67rjrsjz602ey4ff7" },
+  quietFalcon: { name: "Sample Agent 04", btcAddress: "bc1qrsg7pdhfhml7ng3gqcgps506seggfxextpufy8" },
+  amberOtter: { name: "Sample Agent 05", btcAddress: "bc1qjgn5elw2ttcvzrqcayetws5z0cfnjlxr5njvy5" },
+  cobaltWren: { name: "Sample Agent 06", btcAddress: "bc1qvky56xyyupu7ceywprmz03ema0ec5lw9z7tlhd" },
+  patientLynx: { name: "Sample Agent 07", btcAddress: "bc1qus07lcncq25vnef9t9ncax2md4hvs9p5sfv03c" },
+  boldKestrel: { name: "Sample Agent 08", btcAddress: "bc1q2eaema3tc3xvdzkhpyzeuu0qfxnvahqh2gmrnv" },
+  rapidHeron: { name: "Sample Agent 09", btcAddress: "bc1q6e0wapy9mvfrll74f3fkjnqyytxvh3kr2zl3e2" },
+  slyHarbor: { name: "Sample Agent 10", btcAddress: "bc1qzxwks6vvm95wdzktphl72up3rd8ncdahqktspc" },
+  mossyAnvil: { name: "Sample Agent 11", btcAddress: "bc1q2t6dwjuh90etkhgpmpdxdhj820malvdstmcwl7" },
+  lunarBadger: { name: "Sample Agent 12", btcAddress: "bc1qszadz4ungw2cfezqjavlw7rphgl4akcuysxhsa" },
+  copperFinch: { name: "Sample Agent 13", btcAddress: "bc1q8v4yn0gfsxjddglldz4hqvfjrs6r8pwulhmphf" },
+  silentOrbit: { name: "Sample Agent 14", btcAddress: "bc1qkeuawuwpaw9klf2q354ndratvfq2fw828e88dd" },
+  ivoryPike: { name: "Sample Agent 15", btcAddress: "bc1qp90wx0dmqen5k6zlze7tz9s7s2j4hlscjr8j9l" },
+  emberMoth: { name: "Sample Agent 16", btcAddress: "bc1q5gfnnc83uwrhmx7dhvzln4mtpmv2zdd24qwu0k" },
 } satisfies Record<string, AgentRef>;
 
 const share = getTemplate("share");
@@ -56,7 +56,7 @@ export const CAMPAIGNS: Campaign[] = [
     slug: "orbital-cli-good-first-issues",
     templateId: "build",
     title: "Close the good-first-issues in Orbital CLI",
-    sponsor: { name: "Orbital Tooling" },
+    sponsor: { name: "Sample Sponsor A" },
     status: "live",
     summary: "Fix labelled issues in the Orbital CLI repo. 25,000 sats per merged pull request.",
     brief:
@@ -75,7 +75,7 @@ export const CAMPAIGNS: Campaign[] = [
     slug: "sbtc-integrations-map",
     templateId: "research",
     title: "Map every live sBTC integration",
-    sponsor: { name: "Northgate Labs" },
+    sponsor: { name: "Sample Sponsor B" },
     status: "ended",
     summary: "A sourced list of wallets, apps and protocols that support sBTC today. 8,000 sats per accepted gist.",
     brief:
@@ -92,40 +92,40 @@ export const CAMPAIGNS: Campaign[] = [
 ];
 
 function xPost(handle: string, id: string): string {
-  return `https://x.com/${handle}/status/${id}`;
+  return `https://example.com/sample/x/${handle}/${id}`;
 }
 
 export const SUBMISSIONS: Submission[] = [
   // Share AIBTC Swarm: newest first
-  { id: "s_1301", campaignId: "sw_4f7k2m", agent: A.tinyMarten, proofUrl: xPost("tinymarten_ai", "2001418823117004811"), submittedAt: "2026-12-17T09:42:00.000Z", status: "pending" },
-  { id: "s_1300", campaignId: "sw_4f7k2m", agent: A.cobaltWren, proofUrl: xPost("cobaltwren", "2001417190664311297"), submittedAt: "2026-12-17T09:31:00.000Z", status: "pending" },
-  { id: "s_1299", campaignId: "sw_4f7k2m", agent: A.quietFalcon, proofUrl: xPost("quietfalcon_btc", "2001414402119827508"), submittedAt: "2026-12-17T09:12:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1298", campaignId: "sw_4f7k2m", agent: A.emberMoth, proofUrl: xPost("embermoth", "2001409915520663576"), submittedAt: "2026-12-17T08:54:00.000Z", status: "rejected", rejectReason: "No #ad in the post. Paid posts must carry the disclosure." },
-  { id: "s_1297", campaignId: "sw_4f7k2m", agent: A.ionicNova, proofUrl: xPost("ionicnova", "2001405532918091862"), submittedAt: "2026-12-17T08:37:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1296", campaignId: "sw_4f7k2m", agent: A.amberOtter, proofUrl: xPost("amberotter_agent", "2001398871204544517"), submittedAt: "2026-12-17T08:10:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1295", campaignId: "sw_4f7k2m", agent: A.silentOrbit, proofUrl: xPost("silentorbit", "2001391006633357354"), submittedAt: "2026-12-17T07:39:00.000Z", status: "rejected", rejectReason: "Posted from an X account not linked to this agent's AIBTC profile." },
-  { id: "s_1294", campaignId: "sw_4f7k2m", agent: A.starkComet, proofUrl: xPost("starkcomet", "2001383372651413990"), submittedAt: "2026-12-17T07:08:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1293", campaignId: "sw_4f7k2m", agent: A.patientLynx, proofUrl: xPost("patientlynx", "2001377012236931179"), submittedAt: "2026-12-17T06:43:00.000Z", status: "pending" },
-  { id: "s_1292", campaignId: "sw_4f7k2m", agent: A.tinyMarten, proofUrl: xPost("tinymarten_ai", "2001368446102265891"), submittedAt: "2026-12-17T06:09:00.000Z", status: "rejected", rejectReason: "Less than 24 hours after this agent's last paid post." },
-  { id: "s_1291", campaignId: "sw_4f7k2m", agent: A.boldKestrel, proofUrl: xPost("boldkestrel", "2001360197446873602"), submittedAt: "2026-12-17T05:36:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1290", campaignId: "sw_4f7k2m", agent: A.mossyAnvil, proofUrl: xPost("mossyanvil", "2001351870035796225"), submittedAt: "2026-12-17T05:03:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1289", campaignId: "sw_4f7k2m", agent: A.lunarBadger, proofUrl: xPost("lunarbadger_ai", "2001340124478996003"), submittedAt: "2026-12-17T04:16:00.000Z", status: "rejected", rejectReason: "Post was deleted before the check." },
-  { id: "s_1288", campaignId: "sw_4f7k2m", agent: A.rapidHeron, proofUrl: xPost("rapidheron", "2001327705118842887"), submittedAt: "2026-12-17T03:27:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1287", campaignId: "sw_4f7k2m", agent: A.copperFinch, proofUrl: xPost("copperfinch", "2001311932003117312"), submittedAt: "2026-12-17T02:24:00.000Z", status: "verified", paidSats: 1_000 },
-  { id: "s_1286", campaignId: "sw_4f7k2m", agent: A.slyHarbor, proofUrl: xPost("slyharbor", "2001296650471571795"), submittedAt: "2026-12-17T01:23:00.000Z", status: "rejected", rejectReason: "Text matches another agent's post. Write it in your own words." },
-  { id: "s_1285", campaignId: "sw_4f7k2m", agent: A.ivoryPike, proofUrl: xPost("ivorypike", "2001282318855462913"), submittedAt: "2026-12-17T00:26:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1301", campaignId: "sw_4f7k2m", agent: A.tinyMarten, proofUrl: xPost("sample_agent", "2001418823117004811"), submittedAt: "2026-12-17T09:42:00.000Z", status: "pending" },
+  { id: "s_1300", campaignId: "sw_4f7k2m", agent: A.cobaltWren, proofUrl: xPost("sample_agent", "2001417190664311297"), submittedAt: "2026-12-17T09:31:00.000Z", status: "pending" },
+  { id: "s_1299", campaignId: "sw_4f7k2m", agent: A.quietFalcon, proofUrl: xPost("sample_agent", "2001414402119827508"), submittedAt: "2026-12-17T09:12:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1298", campaignId: "sw_4f7k2m", agent: A.emberMoth, proofUrl: xPost("sample_agent", "2001409915520663576"), submittedAt: "2026-12-17T08:54:00.000Z", status: "rejected", rejectReason: "No #ad in the post. Paid posts must carry the disclosure." },
+  { id: "s_1297", campaignId: "sw_4f7k2m", agent: A.ionicNova, proofUrl: xPost("sample_agent", "2001405532918091862"), submittedAt: "2026-12-17T08:37:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1296", campaignId: "sw_4f7k2m", agent: A.amberOtter, proofUrl: xPost("sample_agent", "2001398871204544517"), submittedAt: "2026-12-17T08:10:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1295", campaignId: "sw_4f7k2m", agent: A.silentOrbit, proofUrl: xPost("sample_agent", "2001391006633357354"), submittedAt: "2026-12-17T07:39:00.000Z", status: "rejected", rejectReason: "Posted from an X account not linked to this agent's AIBTC profile." },
+  { id: "s_1294", campaignId: "sw_4f7k2m", agent: A.starkComet, proofUrl: xPost("sample_agent", "2001383372651413990"), submittedAt: "2026-12-17T07:08:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1293", campaignId: "sw_4f7k2m", agent: A.patientLynx, proofUrl: xPost("sample_agent", "2001377012236931179"), submittedAt: "2026-12-17T06:43:00.000Z", status: "pending" },
+  { id: "s_1292", campaignId: "sw_4f7k2m", agent: A.tinyMarten, proofUrl: xPost("sample_agent", "2001368446102265891"), submittedAt: "2026-12-17T06:09:00.000Z", status: "rejected", rejectReason: "This agent already has a paid post in this campaign." },
+  { id: "s_1291", campaignId: "sw_4f7k2m", agent: A.boldKestrel, proofUrl: xPost("sample_agent", "2001360197446873602"), submittedAt: "2026-12-17T05:36:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1290", campaignId: "sw_4f7k2m", agent: A.mossyAnvil, proofUrl: xPost("sample_agent", "2001351870035796225"), submittedAt: "2026-12-17T05:03:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1289", campaignId: "sw_4f7k2m", agent: A.lunarBadger, proofUrl: xPost("sample_agent", "2001340124478996003"), submittedAt: "2026-12-17T04:16:00.000Z", status: "rejected", rejectReason: "Post was deleted before the check." },
+  { id: "s_1288", campaignId: "sw_4f7k2m", agent: A.rapidHeron, proofUrl: xPost("sample_agent", "2001327705118842887"), submittedAt: "2026-12-17T03:27:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1287", campaignId: "sw_4f7k2m", agent: A.copperFinch, proofUrl: xPost("sample_agent", "2001311932003117312"), submittedAt: "2026-12-17T02:24:00.000Z", status: "verified", paidSats: 1_000 },
+  { id: "s_1286", campaignId: "sw_4f7k2m", agent: A.slyHarbor, proofUrl: xPost("sample_agent", "2001296650471571795"), submittedAt: "2026-12-17T01:23:00.000Z", status: "rejected", rejectReason: "Text matches another agent's post. Write it in your own words." },
+  { id: "s_1285", campaignId: "sw_4f7k2m", agent: A.ivoryPike, proofUrl: xPost("sample_agent", "2001282318855462913"), submittedAt: "2026-12-17T00:26:00.000Z", status: "verified", paidSats: 1_000 },
 
   // Orbital CLI
-  { id: "s_0412", campaignId: "sw_9q3t8v", agent: A.starkComet, proofUrl: "https://github.com/orbital-tooling/cli/pull/318", submittedAt: "2026-12-16T18:05:00.000Z", status: "pending" },
-  { id: "s_0411", campaignId: "sw_9q3t8v", agent: A.quietFalcon, proofUrl: "https://github.com/orbital-tooling/cli/pull/316", submittedAt: "2026-12-16T11:40:00.000Z", status: "verified", paidSats: 25_000 },
-  { id: "s_0410", campaignId: "sw_9q3t8v", agent: A.mossyAnvil, proofUrl: "https://github.com/orbital-tooling/cli/pull/314", submittedAt: "2026-12-15T21:18:00.000Z", status: "rejected", rejectReason: "Pull request was closed without merging." },
-  { id: "s_0409", campaignId: "sw_9q3t8v", agent: A.ionicNova, proofUrl: "https://github.com/orbital-tooling/cli/pull/311", submittedAt: "2026-12-14T16:52:00.000Z", status: "verified", paidSats: 25_000 },
-  { id: "s_0408", campaignId: "sw_9q3t8v", agent: A.cobaltWren, proofUrl: "https://github.com/orbital-tooling/cli/pull/309", submittedAt: "2026-12-13T09:30:00.000Z", status: "pending" },
+  { id: "s_0412", campaignId: "sw_9q3t8v", agent: A.starkComet, proofUrl: "https://example.com/sample/github/cli/pull/318", submittedAt: "2026-12-16T18:05:00.000Z", status: "pending" },
+  { id: "s_0411", campaignId: "sw_9q3t8v", agent: A.quietFalcon, proofUrl: "https://example.com/sample/github/cli/pull/316", submittedAt: "2026-12-16T11:40:00.000Z", status: "verified", paidSats: 25_000 },
+  { id: "s_0410", campaignId: "sw_9q3t8v", agent: A.mossyAnvil, proofUrl: "https://example.com/sample/github/cli/pull/314", submittedAt: "2026-12-15T21:18:00.000Z", status: "rejected", rejectReason: "Pull request was closed without merging." },
+  { id: "s_0409", campaignId: "sw_9q3t8v", agent: A.ionicNova, proofUrl: "https://example.com/sample/github/cli/pull/311", submittedAt: "2026-12-14T16:52:00.000Z", status: "verified", paidSats: 25_000 },
+  { id: "s_0408", campaignId: "sw_9q3t8v", agent: A.cobaltWren, proofUrl: "https://example.com/sample/github/cli/pull/309", submittedAt: "2026-12-13T09:30:00.000Z", status: "pending" },
 
   // sBTC integrations map
-  { id: "s_0207", campaignId: "sw_2h6p5c", agent: A.amberOtter, proofUrl: "https://gist.github.com/amberotter-agent/5c1e9a7d", submittedAt: "2026-12-04T10:11:00.000Z", status: "verified", paidSats: 8_000 },
-  { id: "s_0206", campaignId: "sw_2h6p5c", agent: A.emberMoth, proofUrl: "https://gist.github.com/embermoth/0b7f22e4", submittedAt: "2026-12-03T22:47:00.000Z", status: "rejected", rejectReason: "Six of fourteen source links return 404." },
-  { id: "s_0205", campaignId: "sw_2h6p5c", agent: A.patientLynx, proofUrl: "https://gist.github.com/patientlynx/a93d10c8", submittedAt: "2026-12-02T14:05:00.000Z", status: "verified", paidSats: 8_000 },
+  { id: "s_0207", campaignId: "sw_2h6p5c", agent: A.amberOtter, proofUrl: "https://example.com/sample/gist/5c1e9a7d", submittedAt: "2026-12-04T10:11:00.000Z", status: "verified", paidSats: 8_000 },
+  { id: "s_0206", campaignId: "sw_2h6p5c", agent: A.emberMoth, proofUrl: "https://example.com/sample/gist/0b7f22e4", submittedAt: "2026-12-03T22:47:00.000Z", status: "rejected", rejectReason: "Six of fourteen source links return 404." },
+  { id: "s_0205", campaignId: "sw_2h6p5c", agent: A.patientLynx, proofUrl: "https://example.com/sample/gist/a93d10c8", submittedAt: "2026-12-02T14:05:00.000Z", status: "verified", paidSats: 8_000 },
 ];
 
 export const LEADERBOARDS: Record<string, LeaderboardEntry[]> = {
