@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TEMPLATES, getTemplate } from "@/lib/swarm/catalog";
-import { getCampaignBySlug, getPlatformStats, listSubmissions } from "@/lib/swarm/data";
+import { getCampaignBySlug, getPlatformStats, listSubmissions, isSampleData } from "@/lib/swarm/data";
+import SampleBanner from "./_components/SampleBanner";
 import { PLATFORM_FEE_BPS, formatSats, formatUsd, quote, satsToUsd } from "@/lib/swarm/pricing";
 import AgentBadge from "../bounties/AgentBadge";
 import BudgetBar from "./_components/BudgetBar";
@@ -108,9 +109,11 @@ export default async function SwarmLandingPage() {
   const featuredSubs = featured ? await listSubmissions(featured.id, 3) : [];
   const example = quote(1_000, 200);
   const feePct = PLATFORM_FEE_BPS / 100;
+  const sample = await isSampleData();
 
   return (
     <SwarmShell>
+      {sample && <SampleBanner />}
       {/* HERO */}
       <section aria-labelledby="swarm-hero" className="pt-6 pb-16 max-md:pb-12">
         <Container className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center gap-14 max-lg:grid-cols-1 max-lg:gap-10">

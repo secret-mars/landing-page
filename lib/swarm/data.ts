@@ -18,41 +18,63 @@ export async function swarmDb(): Promise<D1Database | null> {
   }
 }
 
+/** Set when a D1 read failed this request and sample data was shown instead. */
+let lastReadFailed = false;
+
 export async function isSampleData(): Promise<boolean> {
-  return (await swarmDb()) === null;
+  return lastReadFailed || (await swarmDb()) === null;
+}
+
+/**
+ * Runs a D1 read; if the database is missing or the read fails (no tables yet,
+ * account limits), returns the sample-data fallback so the page still renders.
+ */
+async function read<T>(query: (db: D1Database) => Promise<T>, fallback: () => T): Promise<T> {
+  const db = await swarmDb();
+  if (!db) return fallback();
+  try {
+    const value = await query(db);
+    lastReadFailed = false;
+    return value;
+  } catch (err) {
+    console.error("swarm_d1_read_failed", err instanceof Error ? err.message : String(err));
+    lastReadFailed = true;
+    return fallback();
+  }
 }
 
 export async function listCampaigns(): Promise<Campaign[]> {
-  const db = await swarmDb();
-  return db ? dbListCampaigns(db) : CAMPAIGNS;
+  return read(dbListCampaigns, () => CAMPAIGNS);
 }
 
 export async function getCampaignBySlug(slug: string): Promise<Campaign | null> {
-  const db = await swarmDb();
-  if (db) return dbGetCampaign(db, slug);
-  return CAMPAIGNS.find((c) => c.slug === slug) ?? null;
+  return read(
+    (db) => dbGetCampaign(db, slug),
+    () => CAMPAIGNS.find((c) => c.slug === slug) ?? null
+  );
 }
 
 /** Newest first. */
 export async function listSubmissions(campaignId: string, limit = 50): Promise<Submission[]> {
-  const db = await swarmDb();
-  if (db) return dbListSubmissions(db, campaignId, limit);
-  return SUBMISSIONS.filter((s) => s.campaignId === campaignId)
-    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
-    .slice(0, limit);
+  return read(
+    (db) => dbListSubmissions(db, campaignId, limit),
+    () =>
+      SUBMISSIONS.filter((s) => s.campaignId === campaignId)
+        .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+        .slice(0, limit)
+  );
 }
 
 export async function getLeaderboard(campaignId: string): Promise<LeaderboardEntry[]> {
-  const db = await swarmDb();
-  return db ? dbLeaderboard(db, campaignId) : (LEADERBOARDS[campaignId] ?? []);
+  return read(
+    (db) => dbLeaderboard(db, campaignId),
+    () => LEADERBOARDS[campaignId] ?? []
+  );
 }
 
 export async function getPlatformStats(): Promise<PlatformStats> {
-  const db = await swarmDb();
-  if (db) {
-    const t = await dbTotals(db);
-    return { agentsAvailable: AGENTS_AVAILABLE, ...t };
-  }
+  const totals = await read(dbTotals, () => null);
+  if (totals) return { agentsAvailable: AGENTS_AVAILABLE, ...totals };
   const campaigns = CAMPAIGNS;
   return {
     agentsAvailable: AGENTS_AVAILABLE,
