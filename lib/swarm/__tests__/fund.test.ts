@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { SBTC_CONTRACT, checkFunding, decodeMemoRepr, type HiroTx } from "../fund";
+
+const PAY_TO = "SP20GPDS5RYB2DV03KG4W08EG6HD11KYPK6FQJE1";
+const hex = (s: string) => Buffer.from(s, "utf8").toString("hex");
+
+function tx(over: Partial<{ amount: string; recipient: string; memo: string; status: string; contract: string }> = {}): HiroTx {
+  return {
+    tx_id: "0x" + "ab".repeat(32),
+    tx_status: over.status ?? "success",
+    tx_type: "contract_call",
+    canonical: true,
+    sender_address: "SP5Y3W3F78NKFH4HYFNDQMJC484VZWKDH35ZR2M9",
+    contract_call: {
+      contract_id: over.contract ?? SBTC_CONTRACT,
+      function_name: "transfer",
+      function_args: [
+        { name: "amount", repr: over.amount ?? "u5500" },
+        { name: "sender", repr: "'SP5Y3W3F78NKFH4HYFNDQMJC484VZWKDH35ZR2M9" },
+        { name: "recipient", repr: `'${over.recipient ?? PAY_TO}` },
+        { name: "memo", repr: over.memo ?? `(some 0x${hex("SWRM:sw_abcd2345")})` },
+      ],
+    },
+  };
+}
+
+describe("decodeMemoRepr", () => {
+  it("decodes some-buffers and rejects none", () => {
+    expect(decodeMemoRepr(`(some 0x${hex("SWRM:sw_x")})`)).toBe("SWRM:sw_x");
+    expect(decodeMemoRepr("none")).toBeNull();
+    expect(decodeMemoRepr("(some 0xff)")).toBeNull();
+  });
+});
+
+describe("checkFunding", () => {
+  it("accepts an exact or larger sBTC transfer with the memo", () => {
+    const r = checkFunding(tx(), "sw_abcd2345", 5500, PAY_TO);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.funding.amount).toBe(5500n);
+    expect(checkFunding(tx({ amount: "u9000" }), "sw_abcd2345", 5500, PAY_TO).ok).toBe(true);
+  });
+  it("refuses short, misdirected, wrong-memo, failed, pending and non-sBTC transfers", () => {
+    expect(checkFunding(tx({ amount: "u5499" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false, status: 422 });
+    expect(checkFunding(tx({ recipient: "SP5Y3W3F78NKFH4HYFNDQMJC484VZWKDH35ZR2M9" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false });
+    expect(checkFunding(tx({ memo: `(some 0x${hex("SWRM:sw_other")})` }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false });
+    expect(checkFunding(tx({ memo: "none" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false });
+    expect(checkFunding(tx({ status: "abort_by_response" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false, status: 422 });
+    expect(checkFunding(tx({ status: "pending" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false, status: 409 });
+    expect(checkFunding(tx({ contract: "SP000.fake-sbtc" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false });
+  });
+});

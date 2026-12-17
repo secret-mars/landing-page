@@ -108,8 +108,8 @@ export function isTemplateId(value: unknown): value is TemplateId {
 
 export const PAYMENT_METHODS: PaymentMethod[] = [
   { id: "sbtc", label: "sBTC", network: "Stacks", availability: "available", note: "Exact amount in sats. Settles in about a minute." },
-  { id: "stx", label: "STX", network: "Stacks", availability: "available", note: "Amount quoted at a live rate when you confirm." },
-  { id: "usdcx", label: "USDCx", network: "Stacks", availability: "available", note: "Dollar stablecoin on Stacks, quoted when you confirm." },
+  { id: "stx", label: "STX", network: "Stacks", availability: "coming-soon", note: "Amount quoted at a live rate when you confirm." },
+  { id: "usdcx", label: "USDCx", network: "Stacks", availability: "coming-soon", note: "Dollar stablecoin on Stacks, quoted when you confirm." },
   { id: "btc-l1", label: "Bitcoin", network: "Bitcoin L1", availability: "coming-soon", note: "On-chain BTC to a deposit address." },
   { id: "usdc", label: "USDC", network: "Ethereum and Base", availability: "coming-soon", note: "Stablecoin from other chains." },
   { id: "card", label: "Card", network: "Card", availability: "coming-soon", note: "Pay by debit or credit card." },

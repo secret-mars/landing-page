@@ -296,3 +296,44 @@ export async function dbInsertSubmission(
   if (!row) throw new Error("submission insert did not persist");
   return { ok: true, submission: rowToSubmission(row) };
 }
+
+/**
+ * Records a verified funding transfer and opens the campaign. Atomic: the txid
+ * is a primary key (one transfer funds one campaign) and the status flips only
+ * from awaiting-payment. Returns false if the campaign was not awaiting payment
+ * or the txid was already used.
+ */
+export async function dbFundCampaign(
+  db: D1Database,
+  f: { campaignId: string; txid: string; asset: string; amount: bigint; sender: string; durationDays: number }
+): Promise<"funded" | "txid-used" | "not-awaiting"> {
+  const now = new Date();
+  const ends = new Date(now.getTime() + f.durationDays * 86_400_000);
+  try {
+    const [, upd] = await db.batch([
+      db
+        .prepare(`INSERT INTO fundings (txid, campaign_id, asset, amount, sender, confirmed_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
+        .bind(f.txid, f.campaignId, f.asset, f.amount.toString(), f.sender, now.toISOString()),
+      db
+        .prepare(`UPDATE campaigns SET status = 'live', starts_at = ?2, ends_at = ?3 WHERE id = ?1 AND status = 'awaiting-payment'`)
+        .bind(f.campaignId, now.toISOString(), ends.toISOString()),
+    ]);
+    if ((upd.meta?.changes ?? 0) === 0) {
+      // Campaign was not awaiting payment: undo the funding row so the txid stays usable.
+      await db.prepare(`DELETE FROM fundings WHERE txid = ?`).bind(f.txid).run();
+      return "not-awaiting";
+    }
+    return "funded";
+  } catch (err) {
+    if (/UNIQUE|PRIMARY KEY/i.test(err instanceof Error ? err.message : String(err))) return "txid-used";
+    throw err;
+  }
+}
+
+export async function dbCampaignDuration(db: D1Database, campaignId: string): Promise<{ durationDays: number; totalSats: number } | null> {
+  const r = await db
+    .prepare(`SELECT duration_days, total_sats FROM campaigns WHERE id = ?`)
+    .bind(campaignId)
+    .first<{ duration_days: number; total_sats: number }>();
+  return r ? { durationDays: r.duration_days, totalSats: r.total_sats } : null;
+}
