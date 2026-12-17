@@ -382,3 +382,57 @@ export async function dbReviewSubmission(
     .run();
   return "ok";
 }
+
+export interface PayoutItem {
+  submissionId: string;
+  campaignId: string;
+  agentName: string;
+  agentStx: string | null;
+  amountSats: number;
+  memo: string;
+}
+
+/** Verified, unpaid entries on live or ended campaigns, oldest first. */
+export async function dbPayoutQueue(db: D1Database, limit = 50): Promise<PayoutItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.id, s.campaign_id, s.agent_name, s.agent_stx, c.reward_sats
+       FROM submissions s JOIN campaigns c ON c.id = s.campaign_id
+       WHERE s.status = 'verified' AND s.payout_txid IS NULL AND c.status IN ('live','ended')
+       ORDER BY s.submitted_at ASC LIMIT ?`
+    )
+    .bind(Math.min(Math.max(limit, 1), 200))
+    .all<{ id: string; campaign_id: string; agent_name: string; agent_stx: string | null; reward_sats: number }>();
+  return results.map((r) => ({
+    submissionId: r.id,
+    campaignId: r.campaign_id,
+    agentName: r.agent_name,
+    agentStx: r.agent_stx,
+    amountSats: r.reward_sats,
+    memo: `SWRM:${r.campaign_id}`,
+  }));
+}
+
+/** Marks one verified entry paid. Only from verified + unpaid; a txid pays one entry. */
+export async function dbRecordPayout(
+  db: D1Database,
+  p: { submissionId: string; txid: string; amountSats: number }
+): Promise<"ok" | "not-payable" | "txid-used"> {
+  const used = await db.prepare(`SELECT 1 FROM submissions WHERE payout_txid = ?`).bind(p.txid).first();
+  if (used) return "txid-used";
+  const res = await db
+    .prepare(`UPDATE submissions SET payout_txid = ?2, paid_sats = ?3 WHERE id = ?1 AND status = 'verified' AND payout_txid IS NULL`)
+    .bind(p.submissionId, p.txid, p.amountSats)
+    .run();
+  return (res.meta?.changes ?? 0) > 0 ? "ok" : "not-payable";
+}
+
+export async function dbPayoutTarget(db: D1Database, submissionId: string) {
+  return db
+    .prepare(
+      `SELECT s.agent_stx, s.status, s.payout_txid, c.reward_sats, c.id AS campaign_id
+       FROM submissions s JOIN campaigns c ON c.id = s.campaign_id WHERE s.id = ?`
+    )
+    .bind(submissionId)
+    .first<{ agent_stx: string | null; status: string; payout_txid: string | null; reward_sats: number; campaign_id: string }>();
+}

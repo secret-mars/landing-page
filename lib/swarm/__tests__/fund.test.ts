@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SBTC_CONTRACT, checkFunding, decodeMemoRepr, type HiroTx } from "../fund";
+import { SBTC_CONTRACT, checkFunding, checkPayout, decodeMemoRepr, type HiroTx } from "../fund";
 
 const PAY_TO = "SP20GPDS5RYB2DV03KG4W08EG6HD11KYPK6FQJE1";
 const hex = (s: string) => Buffer.from(s, "utf8").toString("hex");
@@ -47,5 +47,32 @@ describe("checkFunding", () => {
     expect(checkFunding(tx({ status: "abort_by_response" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false, status: 422 });
     expect(checkFunding(tx({ status: "pending" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false, status: 409 });
     expect(checkFunding(tx({ contract: "SP000.fake-sbtc" }), "sw_abcd2345", 5500, PAY_TO)).toMatchObject({ ok: false });
+  });
+});
+
+describe("checkPayout", () => {
+  const AGENT = "SP5Y3W3F78NKFH4HYFNDQMJC484VZWKDH35ZR2M9";
+  const payout = (amount = "u1000", recipient = AGENT, sender = PAY_TO, memo = `(some 0x${hex("SWRM:sw_abcd2345")})`): HiroTx => ({
+    tx_status: "success",
+    tx_type: "contract_call",
+    canonical: true,
+    contract_call: {
+      contract_id: SBTC_CONTRACT,
+      function_name: "transfer",
+      function_args: [
+        { name: "amount", repr: amount },
+        { name: "sender", repr: `'${sender}` },
+        { name: "recipient", repr: `'${recipient}` },
+        { name: "memo", repr: memo },
+      ],
+    },
+  });
+  const want = { payFrom: PAY_TO, recipient: AGENT, amountSats: 1000, campaignId: "sw_abcd2345" };
+  it("accepts the exact transfer", () => expect(checkPayout(payout(), want)).toBeNull());
+  it("refuses wrong amount, recipient, sender and memo", () => {
+    expect(checkPayout(payout("u999"), want)).toMatch(/amount/);
+    expect(checkPayout(payout("u1000", PAY_TO), want)).toMatch(/different address/);
+    expect(checkPayout(payout("u1000", AGENT, AGENT), want)).toMatch(/payout address/);
+    expect(checkPayout(payout("u1000", AGENT, PAY_TO, "none"), want)).toMatch(/memo/);
   });
 });

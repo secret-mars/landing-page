@@ -76,3 +76,19 @@ export function checkFunding(tx: HiroTx, campaignId: string, totalSats: number, 
     funding: { txid: normaliseTxid(tx.tx_id ?? ""), asset: "sbtc", amount, sender: arg("sender")?.replace(/^'/, "") ?? tx.sender_address ?? "" },
   };
 }
+
+/**
+ * A payout is a successful canonical sBTC transfer from `payFrom` to `recipient`
+ * of exactly `amountSats` with memo SWRM:{campaignId}.
+ */
+export function checkPayout(tx: HiroTx, p: { payFrom: string; recipient: string; amountSats: number; campaignId: string }): string | null {
+  if (tx.tx_status !== "success" || tx.canonical === false) return `The payout transaction is not confirmed (status ${tx.tx_status ?? "unknown"}).`;
+  const call = tx.contract_call;
+  if (tx.tx_type !== "contract_call" || call?.contract_id !== SBTC_CONTRACT || call.function_name !== "transfer") return "Not an sBTC transfer.";
+  const arg = (name: string) => call.function_args?.find((a) => a.name === name)?.repr;
+  if (arg("sender")?.replace(/^'/, "") !== p.payFrom) return "The payout was not sent from the Swarm payout address.";
+  if (arg("recipient")?.replace(/^'/, "") !== p.recipient) return "The payout went to a different address than the agent's.";
+  if (arg("amount") !== `u${p.amountSats}`) return `The payout amount is ${arg("amount")}, expected u${p.amountSats}.`;
+  if (decodeMemoRepr(arg("memo")) !== paymentMemo(p.campaignId)) return `The payout memo must be ${paymentMemo(p.campaignId)}.`;
+  return null;
+}
