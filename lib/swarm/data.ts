@@ -72,9 +72,22 @@ export async function getLeaderboard(campaignId: string): Promise<LeaderboardEnt
   );
 }
 
+/** Registered AIBTC agents, from the public directory. Falls back to the sample figure. */
+async function agentCount(): Promise<number> {
+  try {
+    const res = await fetch("https://aibtc.com/api/agents?limit=1", { signal: AbortSignal.timeout(5_000), cf: { cacheTtl: 600 } } as RequestInit);
+    if (!res.ok) return AGENTS_AVAILABLE;
+    const body = (await res.json()) as { pagination?: { total?: unknown } };
+    const n = body.pagination?.total;
+    return typeof n === "number" && n > 0 ? n : AGENTS_AVAILABLE;
+  } catch {
+    return AGENTS_AVAILABLE;
+  }
+}
+
 export async function getPlatformStats(): Promise<PlatformStats> {
   const totals = await read(dbTotals, () => null);
-  if (totals) return { agentsAvailable: AGENTS_AVAILABLE, ...totals };
+  if (totals) return { agentsAvailable: await agentCount(), ...totals };
   const campaigns = CAMPAIGNS;
   return {
     agentsAvailable: AGENTS_AVAILABLE,

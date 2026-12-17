@@ -3,7 +3,7 @@
  * Row shapes map onto the public types in ./types so pages and the API share them.
  */
 import { getTemplate, isTemplateId } from "./catalog";
-import { quote } from "./pricing";
+import { quote, refundSats } from "./pricing";
 import type {
   Campaign,
   CampaignStatus,
@@ -435,4 +435,49 @@ export async function dbPayoutTarget(db: D1Database, submissionId: string) {
     )
     .bind(submissionId)
     .first<{ agent_stx: string | null; status: string; payout_txid: string | null; reward_sats: number; campaign_id: string }>();
+}
+
+export interface RefundItem {
+  campaignId: string;
+  title: string;
+  /** Address the campaign was funded from; the refund goes back there. */
+  refundTo: string;
+  amountSats: number;
+  memo: string;
+}
+
+/**
+ * Closes live campaigns whose end date has passed, then lists ended campaigns
+ * owed a refund: unused reward budget plus its fee, plus any overpayment.
+ * Campaigns with entries still pending review are held back until reviewed.
+ */
+export async function dbRefundQueue(db: D1Database, now: Date = new Date()): Promise<RefundItem[]> {
+  await db.prepare(`UPDATE campaigns SET status = 'ended' WHERE status = 'live' AND ends_at <= ?`).bind(now.toISOString()).run();
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.title, c.reward_sats, c.max_results, c.total_sats,
+              (SELECT sender FROM fundings f WHERE f.campaign_id = c.id ORDER BY confirmed_at LIMIT 1) AS sender,
+              (SELECT COALESCE(SUM(CAST(amount AS INTEGER)), 0) FROM fundings f WHERE f.campaign_id = c.id) AS funded,
+              (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'verified') AS verified,
+              (SELECT COUNT(*) FROM submissions s WHERE s.campaign_id = c.id AND s.status = 'pending') AS pending
+       FROM campaigns c WHERE c.status = 'ended' AND c.refund_txid IS NULL`
+    )
+    .all<{ id: string; title: string; reward_sats: number; max_results: number; total_sats: number; sender: string | null; funded: number; verified: number; pending: number }>();
+  const out: RefundItem[] = [];
+  for (const r of results) {
+    if (!r.sender || r.pending > 0) continue;
+    const amount =
+      refundSats(quote(r.reward_sats, r.max_results), r.verified) + Math.max(0, r.funded - r.total_sats);
+    if (amount <= 0) continue;
+    out.push({ campaignId: r.id, title: r.title, refundTo: r.sender, amountSats: amount, memo: `SWRM:${r.id}` });
+  }
+  return out;
+}
+
+export async function dbRecordRefund(db: D1Database, campaignId: string, txid: string, amountSats: number): Promise<boolean> {
+  const res = await db
+    .prepare(`UPDATE campaigns SET refund_txid = ?2, refund_sats = ?3 WHERE id = ?1 AND status = 'ended' AND refund_txid IS NULL`)
+    .bind(campaignId, txid, amountSats)
+    .run();
+  return (res.meta?.changes ?? 0) > 0;
 }

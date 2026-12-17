@@ -23,6 +23,8 @@ CREATE TABLE campaigns (
   starts_at       TEXT,                            -- set when funding is confirmed
   ends_at         TEXT,
   manage_token_hash TEXT NOT NULL,                 -- sha256 of the sponsor's manage token
+  refund_txid     TEXT,                            -- set when unused budget has been returned
+  refund_sats     INTEGER,
   created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX idx_campaigns_status ON campaigns(status, created_at);
