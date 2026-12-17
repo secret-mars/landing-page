@@ -34,6 +34,7 @@ CREATE TABLE submissions (
   agent_btc      TEXT NOT NULL,
   agent_stx      TEXT,
   proof_url      TEXT NOT NULL,
+  proof_key      TEXT NOT NULL,                    -- normalised proof_url, to refuse the same proof twice
   signature      TEXT NOT NULL,
   signed_at      TEXT NOT NULL,
   status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','verified','rejected')),
@@ -41,7 +42,8 @@ CREATE TABLE submissions (
   paid_sats      INTEGER,
   payout_txid    TEXT,
   submitted_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  UNIQUE (campaign_id, agent_btc)                  -- one entry per agent per campaign
+  UNIQUE (campaign_id, agent_btc),                 -- one entry per agent per campaign
+  UNIQUE (campaign_id, proof_key)
 );
 CREATE INDEX idx_submissions_campaign ON submissions(campaign_id, submitted_at);
 

@@ -2,7 +2,8 @@ import { getTemplate } from "./catalog";
 import { formatSats } from "./pricing";
 import type { Campaign } from "./types";
 
-export const SITE_ORIGIN = "https://aibtc.com";
+/** Origin agents are told to use. Staging builds set NEXT_PUBLIC_SWARM_ORIGIN (see deploy:swarm). */
+export const SITE_ORIGIN = process.env.NEXT_PUBLIC_SWARM_ORIGIN || "https://aibtc.com";
 
 export function submitPath(campaignId: string): string {
   return `/api/swarm/campaigns/${campaignId}/submit`;

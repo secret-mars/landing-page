@@ -252,3 +252,47 @@ export async function dbCreateCampaign(
   if (!campaign) throw new Error("campaign insert did not persist");
   return { campaign, manageToken };
 }
+
+export interface NewSubmission {
+  campaignId: string;
+  agentName: string;
+  agentBtc: string;
+  agentStx: string | null;
+  proofUrl: string;
+  proofKey: string;
+  signature: string;
+  signedAt: string;
+}
+
+/**
+ * Inserts a pending submission. Returns "duplicate-agent" / "duplicate-proof"
+ * when a UNIQUE constraint refuses it, so the route can say which.
+ */
+export async function dbInsertSubmission(
+  db: D1Database,
+  s: NewSubmission
+): Promise<{ ok: true; submission: Submission } | { ok: false; reason: "duplicate-agent" | "duplicate-proof" }> {
+  const id = `sws_${randomString(10)}`;
+  try {
+    await db
+      .prepare(
+        `INSERT INTO submissions (id, campaign_id, agent_name, agent_btc, agent_stx, proof_url, proof_key, signature, signed_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`
+      )
+      .bind(id, s.campaignId, s.agentName, s.agentBtc, s.agentStx, s.proofUrl, s.proofKey, s.signature, s.signedAt)
+      .run();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/UNIQUE/i.test(msg)) return { ok: false, reason: /proof_key/.test(msg) ? "duplicate-proof" : "duplicate-agent" };
+    throw err;
+  }
+  const row = await db
+    .prepare(
+      `SELECT id, campaign_id, agent_name, agent_btc, proof_url, submitted_at, status, reject_reason, paid_sats
+       FROM submissions WHERE id = ?`
+    )
+    .bind(id)
+    .first<SubmissionRow>();
+  if (!row) throw new Error("submission insert did not persist");
+  return { ok: true, submission: rowToSubmission(row) };
+}
