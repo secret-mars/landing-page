@@ -79,7 +79,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid campaign.", fields: { sponsorUrl: "Use a full https:// link." } }, { status: 400 });
   }
 
-  const { campaign, manageToken } = await dbCreateCampaign(db, {
+  let created: Awaited<ReturnType<typeof dbCreateCampaign>>;
+  try {
+    created = await dbCreateCampaign(db, {
     templateId: draft.templateId as Parameters<typeof dbCreateCampaign>[1]["templateId"],
     title: draft.title,
     sponsorName: draft.sponsorName,
@@ -90,7 +92,12 @@ export async function POST(req: NextRequest) {
     rewardSats: parseWhole(draft.rewardSats)!,
     maxResults: parseWhole(draft.maxResults)!,
     paymentMethod: draft.paymentMethod,
-  });
+    });
+  } catch (err) {
+    console.error("swarm_create_failed", err instanceof Error ? err.message : String(err));
+    return NextResponse.json({ error: "Campaign storage is unavailable right now. Nothing was created or charged; try again shortly." }, { status: 503 });
+  }
+  const { campaign, manageToken } = created;
 
   return NextResponse.json(
     {
