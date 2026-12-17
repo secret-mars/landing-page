@@ -62,7 +62,7 @@ export default function SubmissionFeed({
           ))}
         </div>
         {submissions.length > 0 && (
-          <p className="text-[12px] tabular-nums text-white/45">
+          <p className="text-[12px] tabular-nums text-white/65">
             Latest {submissions.length} of {formatSats(total)}
           </p>
         )}
