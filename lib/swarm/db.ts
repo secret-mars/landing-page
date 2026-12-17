@@ -337,3 +337,48 @@ export async function dbCampaignDuration(db: D1Database, campaignId: string): Pr
     .first<{ duration_days: number; total_sats: number }>();
   return r ? { durationDays: r.duration_days, totalSats: r.total_sats } : null;
 }
+
+/** True when `token` hashes to the campaign's stored manage-token hash. */
+export async function dbCheckManageToken(db: D1Database, campaignId: string, token: string): Promise<boolean> {
+  if (!/^swm_[a-z0-9]{32}$/.test(token)) return false;
+  const row = await db.prepare(`SELECT manage_token_hash FROM campaigns WHERE id = ?`).bind(campaignId).first<{ manage_token_hash: string }>();
+  if (!row) return false;
+  const got = await sha256Hex(token);
+  // Length is fixed (64 hex); compare every character so timing does not leak a prefix.
+  let diff = 0;
+  for (let i = 0; i < 64; i++) diff |= got.charCodeAt(i) ^ row.manage_token_hash.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * Sponsor review. pending -> verified | rejected, or a correction between the
+ * two while unpaid. Accepting is refused when the verified count is at the cap.
+ */
+export async function dbReviewSubmission(
+  db: D1Database,
+  r: { campaignId: string; submissionId: string; status: "verified" | "rejected"; reason?: string }
+): Promise<"ok" | "not-found" | "paid" | "full"> {
+  const sub = await db
+    .prepare(`SELECT status, payout_txid FROM submissions WHERE id = ? AND campaign_id = ?`)
+    .bind(r.submissionId, r.campaignId)
+    .first<{ status: string; payout_txid: string | null }>();
+  if (!sub) return "not-found";
+  if (sub.payout_txid) return "paid";
+  if (r.status === "verified" && sub.status !== "verified") {
+    const res = await db
+      .prepare(
+        `UPDATE submissions SET status = 'verified', reject_reason = NULL
+         WHERE id = ?1 AND campaign_id = ?2 AND payout_txid IS NULL
+           AND (SELECT COUNT(*) FROM submissions WHERE campaign_id = ?2 AND status = 'verified')
+               < (SELECT max_results FROM campaigns WHERE id = ?2)`
+      )
+      .bind(r.submissionId, r.campaignId)
+      .run();
+    return (res.meta?.changes ?? 0) > 0 ? "ok" : "full";
+  }
+  await db
+    .prepare(`UPDATE submissions SET status = ?3, reject_reason = ?4 WHERE id = ?1 AND campaign_id = ?2 AND payout_txid IS NULL`)
+    .bind(r.submissionId, r.campaignId, r.status, r.status === "rejected" ? (r.reason?.trim().slice(0, 200) || "Does not meet the proof rule.") : null)
+    .run();
+  return "ok";
+}
