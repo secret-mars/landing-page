@@ -68,6 +68,39 @@ it("walks all five steps, blocking on invalid input", async () => {
   expect(host.querySelector<HTMLInputElement>("input[value=card]")!.disabled).toBe(true);
   expect(host.querySelector<HTMLInputElement>("input[value=sbtc]")!.checked).toBe(true);
   expect(host.textContent).toMatch(/SWRM:sw_[a-z0-9]{6}/);
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+    const sent = JSON.parse(String(init.body));
+    expect(sent.sponsorName).toBe("Acme Labs");
+    return new Response(
+      JSON.stringify({
+        campaign: { id: "sw_test1234", slug: "test-campaign-t123" },
+        payment: { method: "sbtc", memo: "SWRM:sw_test1234", address: null },
+        manageToken: "swm_x",
+        manageUrl: "/swarm/test-campaign-t123/manage#swm_x",
+      }),
+      { status: 201, headers: { "Content-Type": "application/json" } }
+    );
+  });
+  vi.stubGlobal("fetch", fetchMock);
   await submit();
-  expect(host.querySelector("[role=status]")?.textContent).toContain("no campaign was created");
+  expect(fetchMock).toHaveBeenCalledWith("/api/swarm/campaigns", expect.objectContaining({ method: "POST" }));
+  const status = host.querySelector("[role=status]")?.textContent ?? "";
+  expect(status).toContain("sw_test1234");
+  expect(status).toContain("/swarm/test-campaign-t123/manage#swm_x");
+  expect(host.textContent).toContain("SWRM:sw_test1234");
+});
+
+it("shows the server's error and keeps the form when creation fails", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ error: "Swarm storage is not configured on this deployment." }), { status: 503 }))
+  );
+  // Template card -> straight to the brief with defaults filled in.
+  await act(async () => root.render(createElement(LaunchWizard, { key: "share", initialTemplate: "share" })));
+  await type("#field-sponsorName", "Acme Labs");
+  for (let i = 0; i < 3; i++) await submit();
+  expect(heading()).toBe("Choose how to pay");
+  await submit();
+  expect(host.querySelector("[role=alert]")?.textContent).toContain("not configured");
+  expect(host.querySelector("button[type=submit]")).not.toBeNull();
 });

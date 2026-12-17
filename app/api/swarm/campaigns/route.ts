@@ -4,6 +4,7 @@
  *   POST /api/swarm/campaigns  -> create an unpaid campaign; returns payment instructions and a one-time manage token
  */
 import { NextRequest, NextResponse } from "next/server";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { isTemplateId, PAYMENT_METHODS, paymentMemo } from "@/lib/swarm/catalog";
 import { dbCreateCampaign } from "@/lib/swarm/db";
 import { listCampaigns, swarmDb } from "@/lib/swarm/data";
@@ -17,6 +18,16 @@ import {
 } from "@/lib/swarm/validate";
 
 const MAX_BODY_BYTES = 16_384;
+
+async function payTo(): Promise<string | null> {
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const v = (env as CloudflareEnv & { SWARM_PAY_TO?: string }).SWARM_PAY_TO;
+    return v && /^S[PM][0-9A-Z]{38,40}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET() {
   const campaigns = await listCampaigns();
@@ -84,7 +95,9 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(
     {
       campaign,
-      payment: { method: draft.paymentMethod, memo: paymentMemo(campaign.id) },
+      // SWARM_PAY_TO is the Stacks address that receives campaign funding. Unset
+      // on staging until custody is settled, so no payment can be sent.
+      payment: { method: draft.paymentMethod, memo: paymentMemo(campaign.id), address: await payTo() },
       // Shown once. Only its SHA-256 is stored; it authorises the sponsor's manage page.
       manageToken,
       manageUrl: `/swarm/${campaign.slug}/manage#${manageToken}`,

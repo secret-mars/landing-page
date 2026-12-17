@@ -34,6 +34,14 @@ import { ArrowIcon } from "./ui";
 const STEPS = ["Template", "Task", "Budget", "Preview", "Payment"] as const;
 type Step = 1 | 2 | 3 | 4 | 5;
 
+/** What POST /api/swarm/campaigns returns on success. */
+interface CreatedCampaign {
+  campaign: Campaign;
+  payment: { method: string; memo: string; address: string | null };
+  manageToken: string;
+  manageUrl: string;
+}
+
 const AVAILABLE_METHODS = PAYMENT_METHODS.filter((m) => m.availability === "available").map((m) => m.id);
 
 /** Field order per step, used to focus the first invalid field. */
@@ -102,6 +110,9 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
   const [campaignId, setCampaignId] = useState<string | null>(null);
   const [previewAt, setPreviewAt] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [created, setCreated] = useState<CreatedCampaign | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
@@ -174,10 +185,38 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
       return;
     }
     if (step === 5) {
-      setConfirmed(true);
+      void createCampaign();
       return;
     }
     goTo((step + 1) as Step);
+  }
+
+  async function createCampaign() {
+    if (submitting || created) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch("/api/swarm/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      const body = (await res.json().catch(() => ({}))) as Partial<CreatedCampaign> & {
+        error?: string;
+        fields?: DraftErrors;
+      };
+      if (!res.ok || !body.campaign) {
+        const fieldMsg = body.fields ? Object.values(body.fields).filter(Boolean)[0] : undefined;
+        setSubmitError(fieldMsg ?? body.error ?? `Could not create the campaign (HTTP ${res.status}).`);
+        return;
+      }
+      setCreated(body as CreatedCampaign);
+      setConfirmed(true);
+    } catch {
+      setSubmitError("Network error: the campaign was not created. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const template = isTemplateId(draft.templateId) ? getTemplate(draft.templateId) : null;
@@ -215,11 +254,15 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
           <PreviewStep draft={draft} campaignId={campaignId} startedAt={previewAt} />
         )}
         {step === 5 && campaignId && (
-          <PaymentStep draft={draft} errors={errors} update={update} q={q} campaignId={campaignId} confirmed={confirmed} />
+          <PaymentStep draft={draft} errors={errors} update={update} q={q} campaignId={created?.campaign.id ?? campaignId} confirmed={confirmed} created={created} submitError={submitError} />
         )}
 
         <div className="mt-10 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-6 max-md:mt-8">
-          {step > 1 ? (
+          {created ? (
+            <Link href={`/swarm/${created.campaign.slug}`} className="btn-secondary px-5 py-2.5 text-[15px]">
+              View campaign page
+            </Link>
+          ) : step > 1 ? (
             <button type="button" onClick={() => goTo((step - 1) as Step)} className="btn-secondary px-5 py-2.5 text-[15px]">
               Back
             </button>
@@ -229,8 +272,8 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
             </Link>
           )}
           {!(step === 5 && confirmed) && (
-            <button type="submit" className="btn-primary px-5 py-2.5 text-[15px]">
-              {step === 5 ? "Confirm and get payment details" : `Continue to ${STEPS[step].toLowerCase()}`}
+            <button type="submit" disabled={submitting} aria-busy={submitting} className="btn-primary px-5 py-2.5 text-[15px] disabled:opacity-60">
+              {step === 5 ? (submitting ? "Creating campaign…" : "Confirm and get payment details") : `Continue to ${STEPS[step].toLowerCase()}`}
               <ArrowIcon />
             </button>
           )}
@@ -736,6 +779,8 @@ function PaymentStep({
   q,
   campaignId,
   confirmed,
+  created,
+  submitError,
 }: {
   draft: CampaignDraft;
   errors: DraftErrors;
@@ -743,6 +788,8 @@ function PaymentStep({
   q: ReturnType<typeof quote>;
   campaignId: string;
   confirmed: boolean;
+  created: CreatedCampaign | null;
+  submitError: string | null;
 }) {
   const memo = paymentMemo(campaignId);
   const method = PAYMENT_METHODS.find((m) => m.id === draft.paymentMethod);
@@ -846,10 +893,42 @@ function PaymentStep({
           <li>2. Send from any Stacks wallet with the memo above.</li>
           <li>3. The swarm goes live when the payment confirms. Unused budget is refunded to the same address.</li>
         </ol>
-        {confirmed && (
-          <div role="status" className="mt-5 rounded-xl border border-[#7DA2FF]/35 bg-[#7DA2FF]/[0.07] px-4 py-3 text-[13px] leading-relaxed text-[#C9D7FF]">
-            Preview build: no campaign was created and nothing will be charged. Payment addresses open when AIBTC Swarm launches. Keep
-            campaign id <code className="text-white">{campaignId}</code> if you want this draft set up for you.
+        {submitError && (
+          <div role="alert" className="mt-5 rounded-xl border border-red-400/40 bg-red-400/[0.08] px-4 py-3 text-[13px] leading-relaxed text-red-200">
+            {submitError}
+          </div>
+        )}
+        {confirmed && created && (
+          <div role="status" className="mt-5 space-y-3 rounded-xl border border-emerald-400/35 bg-emerald-400/[0.07] px-4 py-3 text-[13px] leading-relaxed text-emerald-100">
+            <p>
+              Campaign <code className="text-white">{created.campaign.id}</code> created. It goes live once the payment confirms.
+            </p>
+            {created.payment.address ? (
+              <div>
+                <p className="text-[12px] text-emerald-200/70">Send to</p>
+                <p className="mt-1 flex items-center gap-2">
+                  <code className="flex-1 break-all rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2 text-white">{created.payment.address}</code>
+                  <CopyButton text={created.payment.address} variant="icon" label="" ariaLabel="Copy payment address" />
+                </p>
+              </div>
+            ) : (
+              <p>Staging: the payment address is not open yet, so nothing can be charged.</p>
+            )}
+            <div>
+              <p className="text-[12px] text-emerald-200/70">Your private manage link (shown once, save it now)</p>
+              <p className="mt-1 flex items-center gap-2">
+                <code className="flex-1 break-all rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2 text-white">
+                  {typeof window !== "undefined" ? window.location.origin : ""}
+                  {created.manageUrl}
+                </code>
+                <CopyButton
+                  text={`${typeof window !== "undefined" ? window.location.origin : ""}${created.manageUrl}`}
+                  variant="icon"
+                  label=""
+                  ariaLabel="Copy manage link"
+                />
+              </p>
+            </div>
           </div>
         )}
       </aside>
