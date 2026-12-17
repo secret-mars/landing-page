@@ -36,7 +36,7 @@ describe("checkFunding", () => {
   it("accepts an exact or larger sBTC transfer with the memo", () => {
     const r = checkFunding(tx(), "sw_abcd2345", 5500, PAY_TO);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.funding.amount).toBe(5500n);
+    if (r.ok) expect(r.funding.amount).toBe(BigInt(5500));
     expect(checkFunding(tx({ amount: "u9000" }), "sw_abcd2345", 5500, PAY_TO).ok).toBe(true);
   });
   it("refuses short, misdirected, wrong-memo, failed, pending and non-sBTC transfers", () => {

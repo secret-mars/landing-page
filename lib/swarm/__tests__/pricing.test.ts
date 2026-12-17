@@ -61,7 +61,7 @@ describe("formatting", () => {
 const draft: CampaignDraft = {
   templateId: "share",
   title: "Share our launch on X",
-  sponsorName: "Acme",
+  sponsorName: "Acme", sponsorUrl: "",
   brief: "Write one original post on X about our launch, in your own words.",
   proofRule: "Link to a public post with #ad.",
   durationDays: 14,
@@ -106,5 +106,14 @@ describe("agent API strings", () => {
       "AIBTC Swarm Submit | sw_4f7k2m | bc1qabc | https://x.com/a/status/1 | 2026-12-17T09:30:00.000Z"
     );
     expect(paymentMemo("sw_4f7k2m")).toBe("SWRM:sw_4f7k2m");
+  });
+});
+
+describe("sponsor website", () => {
+  it("is optional, but must be an https link when given", () => {
+    expect(validateTask({ ...draft, sponsorUrl: "" }).sponsorUrl).toBeUndefined();
+    expect(validateTask({ ...draft, sponsorUrl: "https://acme.example/launch" }).sponsorUrl).toBeUndefined();
+    expect(validateTask({ ...draft, sponsorUrl: "http://acme.example" }).sponsorUrl).toMatch(/https/);
+    expect(validateTask({ ...draft, sponsorUrl: "acme" }).sponsorUrl).toMatch(/https/);
   });
 });

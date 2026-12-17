@@ -11,6 +11,8 @@ export interface CampaignDraft {
   templateId: string;
   title: string;
   sponsorName: string;
+  /** Optional https link to the sponsor's site; Share posts are checked for it. */
+  sponsorUrl: string;
   brief: string;
   proofRule: string;
   durationDays: number;
@@ -63,6 +65,12 @@ export function validateTask(d: CampaignDraft): DraftErrors {
   for (const [field, label, { min, max }] of checks) {
     const msg = lengthError(label, String(d[field]), min, max);
     if (msg) errors[field] = msg;
+  }
+  const url = d.sponsorUrl.trim();
+  if (url && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(url)) {
+    errors.sponsorUrl = "Use a full link that starts with https://, or leave it empty.";
+  } else if (url.length > 200) {
+    errors.sponsorUrl = "The link can be at most 200 characters.";
   }
   if (!(DURATION_OPTIONS as readonly number[]).includes(d.durationDays)) {
     errors.durationDays = "Pick how long the swarm runs.";

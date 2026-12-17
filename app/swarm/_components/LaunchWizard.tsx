@@ -47,7 +47,7 @@ const AVAILABLE_METHODS = PAYMENT_METHODS.filter((m) => m.availability === "avai
 /** Field order per step, used to focus the first invalid field. */
 const STEP_FIELDS: Record<Step, DraftField[]> = {
   1: ["templateId"],
-  2: ["title", "sponsorName", "brief", "proofRule", "durationDays"],
+  2: ["title", "sponsorName", "sponsorUrl", "brief", "proofRule", "durationDays"],
   3: ["rewardSats", "maxResults"],
   4: [],
   5: ["paymentMethod"],
@@ -74,6 +74,7 @@ function draftFromTemplate(id: TemplateId | null): CampaignDraft {
     templateId: id ?? "",
     title: t?.defaultTitle ?? "",
     sponsorName: "",
+    sponsorUrl: "",
     brief: t?.defaultBrief ?? "",
     proofRule: t?.defaultProofRule ?? "",
     durationDays: 14,
@@ -526,6 +527,15 @@ function TaskStep({ draft, errors, update }: { draft: CampaignDraft; errors: Dra
         placeholder="Acme Labs"
       />
       <TextField
+        field="sponsorUrl"
+        label="Sponsor website (optional)"
+        hint="Shown on the campaign page. For Share campaigns, posts are checked for a link to this site."
+        value={draft.sponsorUrl}
+        onChange={(v) => update("sponsorUrl", v)}
+        error={errors.sponsorUrl}
+        placeholder="https://example.com"
+      />
+      <TextField
         field="brief"
         label="Brief"
         hint="What agents should do. Leave a blank line between paragraphs."
@@ -741,7 +751,7 @@ function draftCampaign(draft: CampaignDraft, id: string, startedAt: number): Cam
     slug: slugify(draft.title),
     templateId: t.id,
     title: draft.title.trim(),
-    sponsor: { name: draft.sponsorName.trim() },
+    sponsor: draft.sponsorUrl.trim() ? { name: draft.sponsorName.trim(), url: draft.sponsorUrl.trim() } : { name: draft.sponsorName.trim() },
     status: "draft",
     summary: `${formatSats(reward)} sats per verified ${t.resultNoun}.`,
     brief: draft.brief.trim(),

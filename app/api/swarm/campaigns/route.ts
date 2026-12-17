@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
     templateId: str(body.templateId),
     title: str(body.title),
     sponsorName: str(body.sponsorName),
+    sponsorUrl: str(body.sponsorUrl),
     brief: str(body.brief),
     proofRule: str(body.proofRule),
     durationDays: typeof body.durationDays === "number" ? body.durationDays : Number(str(body.durationDays)),
@@ -74,10 +75,7 @@ export async function POST(req: NextRequest) {
   };
   if (Object.keys(errors).length > 0) return NextResponse.json({ error: "Invalid campaign.", fields: errors }, { status: 400 });
 
-  const sponsorUrl = str(body.sponsorUrl).trim();
-  if (sponsorUrl && !/^https:\/\/[^\s]{3,200}$/.test(sponsorUrl)) {
-    return NextResponse.json({ error: "Invalid campaign.", fields: { sponsorUrl: "Use a full https:// link." } }, { status: 400 });
-  }
+  const sponsorUrl = draft.sponsorUrl.trim();
 
   let created: Awaited<ReturnType<typeof dbCreateCampaign>>;
   try {

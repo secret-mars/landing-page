@@ -10,7 +10,7 @@
  */
 import { NextResponse } from "next/server";
 import { verifyBitcoinSignature } from "@/lib/bitcoin-verify";
-import { SITE_ORIGIN, submitMessage } from "@/lib/swarm/agent-api";
+import { submitMessage } from "@/lib/swarm/agent-api";
 import { OEMBED, checkXPost, type OEmbed } from "@/lib/swarm/xpost";
 import { dbGetCampaign, dbInsertSubmission } from "@/lib/swarm/db";
 import { swarmDb } from "@/lib/swarm/data";
@@ -111,13 +111,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (proofError) return fail(422, proofError);
 
   // Share: read the post through X's public oEmbed. A post that is gone, by
-  // someone else, or missing the link/disclosure is refused now with the reason.
+  // someone else, or missing the sponsor link/disclosure is refused now with the reason.
   // If X cannot be reached, the entry is kept as pending for the sponsor.
   if (campaign.templateId === "share" && agent.owner) {
     const post = await fetchOEmbed(b.proofUrl);
     if (post === "not-found") return fail(422, "X says this post does not exist or is not public.");
     if (post !== "unreachable") {
-      const problems = checkXPost(post, agent.owner, new URL(SITE_ORIGIN).host);
+      let host: string | null = null;
+      try {
+        host = campaign.sponsor.url ? new URL(campaign.sponsor.url).host : null;
+      } catch {
+        host = null;
+      }
+      const problems = checkXPost(post, agent.owner, host);
       if (problems.length) return fail(422, problems.join(" "));
     }
   }

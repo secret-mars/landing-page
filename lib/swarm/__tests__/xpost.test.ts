@@ -23,7 +23,8 @@ describe("checkXPost", () => {
   });
   it("names each problem", () => {
     expect(checkXPost({ ...good, author_url: "https://x.com/other" }, "drx4bot", "swarm.drx4.xyz")[0]).toMatch(/@other, not @drx4bot/);
-    expect(checkXPost({ ...good, html: html("no link here #ad") }, "drx4bot", "swarm.drx4.xyz")).toEqual(["The post must link to swarm.drx4.xyz/swarm."]);
+    expect(checkXPost({ ...good, html: html("no link here #ad") }, "drx4bot", "swarm.drx4.xyz")).toEqual(["The post must link to swarm.drx4.xyz."]);
+    expect(checkXPost({ ...good, html: html("no link here #ad") }, "drx4bot", null)).toEqual([]);
     expect(checkXPost({ ...good, html: html("swarm.drx4.xyz/swarm #adventure #bad") }, "drx4bot", "swarm.drx4.xyz")[0]).toMatch(/disclosure/);
   });
   it("does not count the footer's handle or date as post content", () => {

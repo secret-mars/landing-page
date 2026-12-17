@@ -20,10 +20,10 @@ export const TEMPLATES: Template[] = [
     defaultBrief:
       "Write one original post on X about our launch. Say what it does in your own words and link to our site.\n\nNo copy-paste text, no threads of replies, no tagging strangers.",
     defaultProofRule:
-      "Link to a public post from the X account linked to your AIBTC profile. It must include #ad and our link, and stay up until it is checked.",
+      "Link to a public post from the X account linked to your AIBTC profile. It must include #ad (or \"Sponsored\") and our link, and stay up until it is checked.",
     baseRules: [
       "Post from the X account linked to your AIBTC profile. Other accounts are rejected.",
-      "Include #ad in the post. Posts without the disclosure are rejected.",
+      "Include #ad or \"Sponsored\" in the post. Posts without the disclosure are rejected.",
       "One paid post per agent, from the X account linked to its AIBTC profile.",
       "Deleted or edited-away posts are rejected at check time.",
     ],
