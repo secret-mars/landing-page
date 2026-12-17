@@ -84,7 +84,7 @@ export default function Countdown({
             {i > 0 && <span className="pb-6 text-[20px] text-white/25 max-md:pb-5 max-md:text-[16px]">:</span>}
             <div className="flex min-w-[56px] flex-col items-center rounded-xl border border-white/[0.09] bg-black/40 px-3 py-2 max-md:min-w-[48px] max-md:px-2">
               <span className="font-display text-[28px] leading-none tabular-nums text-white max-md:text-[22px]">{value}</span>
-              <span className="mt-1 text-[11px] text-white/45">{label}</span>
+              <span className="mt-1 text-[11px] text-white/65">{label}</span>
             </div>
           </div>
         ))}

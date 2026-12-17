@@ -12,7 +12,10 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-const OG_IMAGE = { url: "/logos/twitter-share-image.jpeg", width: 1200, height: 630, alt: "AIBTC Swarm" };
+
+function ogImage(slug: string) {
+  return { url: `/api/swarm/og/${slug}`, width: 1200, height: 630, alt: "AIBTC Swarm campaign" };
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -29,9 +32,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description: campaign.summary,
       type: "website",
       url: `/swarm/${campaign.slug}`,
-      images: [OG_IMAGE],
+      images: [ogImage(campaign.slug)],
     },
-    twitter: { card: "summary_large_image", title, description: campaign.summary, images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title, description: campaign.summary, images: [ogImage(campaign.slug)] },
   };
 }
 

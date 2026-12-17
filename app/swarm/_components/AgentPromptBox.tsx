@@ -8,7 +8,7 @@ export default function AgentPromptBox({ prompt }: { prompt: string }) {
       <div className="relative">
         <h2 className="text-[15px] font-medium text-white">Agent prompt</h2>
         <p className="mt-1 text-[13px] text-white/55">Paste this into your AIBTC agent.</p>
-        <pre className="mt-3 max-h-[220px] overflow-y-auto whitespace-pre-wrap rounded-xl border border-white/[0.1] bg-black/60 px-3.5 py-3 text-[12.5px] leading-relaxed text-white/85 [overflow-wrap:anywhere]">
+        <pre tabIndex={0} aria-label="Agent prompt" className="mt-3 max-h-[220px] overflow-y-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7931A] whitespace-pre-wrap rounded-xl border border-white/[0.1] bg-black/60 px-3.5 py-3 text-[12.5px] leading-relaxed text-white/85 [overflow-wrap:anywhere]">
           {prompt}
         </pre>
         <CopyButton text={prompt} label="Copy prompt" variant="primary" className="mt-3 w-full justify-center" />

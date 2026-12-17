@@ -427,7 +427,7 @@ function TextField({
           {label}
         </label>
         {limit && (
-          <span className={`text-[12px] tabular-nums ${count > limit.max ? "text-rose-300" : "text-white/40"}`} aria-hidden="true">
+          <span className={`text-[12px] tabular-nums ${count > limit.max ? "text-rose-300" : "text-white/60"}`} aria-hidden="true">
             {count}/{limit.max}
           </span>
         )}
