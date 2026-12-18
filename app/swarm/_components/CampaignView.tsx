@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTemplate } from "@/lib/swarm/catalog";
 import { agentPrompt } from "@/lib/swarm/agent-api";
 import { formatSats, formatUsd, quote, satsToUsd } from "@/lib/swarm/pricing";
-import { planVerified, tasteLeft } from "@/lib/swarm/taste";
+import { openPlaces } from "@/lib/swarm/taste";
 import type { Campaign, LeaderboardEntry, Submission } from "@/lib/swarm/types";
 import AgentApiBlock from "./AgentApiBlock";
 import AgentPromptBox from "./AgentPromptBox";
@@ -36,12 +36,7 @@ export default function CampaignView({
   const { stats } = campaign;
   const total = stats.verified + stats.pending + stats.rejected;
   // While a swarm runs on its free taste, agents are paid the taste rate for the taste places.
-  const tasteLeftNow = tasteLeft(campaign);
-  const runningTaste = tasteLeftNow !== null ? campaign.taste : null;
-  const onTaste = runningTaste !== null;
-  const rewardNow = runningTaste?.rewardSats ?? campaign.rewardSats;
-  const resultsLeft = tasteLeftNow ?? Math.max(0, campaign.maxResults - planVerified(campaign));
-  const resultsCap = runningTaste?.results ?? campaign.maxResults;
+  const { left: resultsLeft, of: resultsCap, rewardSats: rewardNow, onTaste } = openPlaces(campaign);
   const live = campaign.status === "live" || campaign.status === "draft";
   // Inside the wizard the page already has an h1.
   const Title = preview ? "h2" : "h1";

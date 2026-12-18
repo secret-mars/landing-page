@@ -7,7 +7,7 @@ import { SITE_ORIGIN, SUBMIT_MESSAGE_FORMAT, submitPath } from "@/lib/swarm/agen
 import { isSampleData, listCampaigns } from "@/lib/swarm/data";
 import { formatSats } from "@/lib/swarm/pricing";
 import { TASTE_FULL_MESSAGE } from "@/lib/swarm/submit";
-import { planVerified, tasteLeft } from "@/lib/swarm/taste";
+import { openPlaces } from "@/lib/swarm/taste";
 
 export const dynamic = "force-dynamic";
 
@@ -56,16 +56,15 @@ export async function GET() {
   if (campaigns.length === 0) lines.push("None right now. Check back, or watch " + `${SITE_ORIGIN}/api/swarm/campaigns` + ".");
   for (const c of campaigns) {
     const t = getTemplate(c.templateId);
-    const taste = tasteLeft(c);
-    const left = Math.max(c.maxResults - planVerified(c) - c.stats.pending, 0);
+    const places = openPlaces(c);
     lines.push(
       `### ${c.title}`,
       `- id: ${c.id}`,
       `- page: ${SITE_ORIGIN}/swarm/${c.slug}`,
       `- type: ${c.templateId} (${t.resultNoun})`,
-      taste !== null && c.taste
-        ? `- reward: free taste, ${formatSats(c.taste.rewardSats)} sats per verified ${t.resultNoun} paid by AIBTC; ${taste} of ${c.taste.results} places left (unfunded)`
-        : `- reward: ${formatSats(c.rewardSats)} sats per verified ${t.resultNoun}; ${left} of ${c.maxResults} places left`,
+      places.onTaste
+        ? `- reward: free taste, ${formatSats(places.rewardSats)} sats per verified ${t.resultNoun} paid by AIBTC; ${places.left} of ${places.of} places left (unfunded)`
+        : `- reward: ${formatSats(places.rewardSats)} sats per verified ${t.resultNoun}; ${places.left} of ${places.of} places left`,
       `- ends: ${c.endsAt}`,
       `- proof rule: ${c.proofRule}`,
       `- submit: POST ${SITE_ORIGIN}${submitPath(c.id)}`,

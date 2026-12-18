@@ -125,3 +125,18 @@ export function tasteLeft(c: Pick<Campaign, "funded" | "taste">): number | null 
 export function planVerified(c: Pick<Campaign, "funded" | "taste" | "stats">): number {
   return c.funded ? Math.max(0, c.stats.verified - (c.taste?.used ?? 0)) : 0;
 }
+
+/**
+ * Places open to new entries now, out of how many, and what each pays. On a
+ * running taste: the taste places at the taste rate; otherwise the plan.
+ */
+export function openPlaces(c: Pick<Campaign, "funded" | "taste" | "stats" | "maxResults" | "rewardSats">): {
+  left: number;
+  of: number;
+  rewardSats: number;
+  onTaste: boolean;
+} {
+  const taste = tasteLeft(c);
+  if (taste !== null && c.taste) return { left: taste, of: c.taste.results, rewardSats: c.taste.rewardSats, onTaste: true };
+  return { left: Math.max(0, c.maxResults - planVerified(c) - c.stats.pending), of: c.maxResults, rewardSats: c.rewardSats, onTaste: false };
+}

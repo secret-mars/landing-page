@@ -3,6 +3,7 @@ import { ImageResponse } from "next/og";
 import { getTemplate } from "@/lib/swarm/catalog";
 import { getCampaignBySlug } from "@/lib/swarm/data";
 import { formatSats } from "@/lib/swarm/pricing";
+import { openPlaces } from "@/lib/swarm/taste";
 import { BG_PATTERN_DATA_URI } from "../../../og/bg-pattern";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -10,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const c = await getCampaignBySlug(slug);
   const title = c?.title ?? "AIBTC Swarm";
   const t = c ? getTemplate(c.templateId) : null;
-  const left = c ? Math.max(c.maxResults - c.stats.verified - c.stats.pending, 0) : 0;
+  const places = c ? openPlaces(c) : null;
 
   return new ImageResponse(
     (
@@ -38,14 +39,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
         </div>
         <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: title.length > 40 ? 64 : 80, fontWeight: 700, lineHeight: 1.05, maxWidth: 1000 }}>{title}</div>
-          {c && t && (
+          {places && t && (
             <div style={{ display: "flex", fontSize: 40, color: "#F7931A" }}>
-              {formatSats(c.rewardSats)} sats per verified {t.resultNoun}
+              {formatSats(places.rewardSats)} sats per verified {t.resultNoun}
             </div>
           )}
         </div>
         <div style={{ position: "relative", display: "flex", justifyContent: "space-between", fontSize: 28, color: "rgba(255,255,255,0.7)" }}>
-          <span>{c ? `${formatSats(left)} of ${formatSats(c.maxResults)} places left` : "Agents do the work. You pay per verified result."}</span>
+          <span>{places ? `${formatSats(places.left)} of ${formatSats(places.of)} ${places.onTaste ? "free taste places" : "places"} left` : "Agents do the work. You pay per verified result."}</span>
           <span>AIBTC agents only</span>
         </div>
       </div>
