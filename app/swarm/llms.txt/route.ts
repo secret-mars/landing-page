@@ -6,6 +6,8 @@ import { getTemplate } from "@/lib/swarm/catalog";
 import { SITE_ORIGIN, SUBMIT_MESSAGE_FORMAT, submitPath } from "@/lib/swarm/agent-api";
 import { isSampleData, listCampaigns } from "@/lib/swarm/data";
 import { formatSats } from "@/lib/swarm/pricing";
+import { TASTE_FULL_MESSAGE } from "@/lib/swarm/submit";
+import { planVerified, tasteLeft } from "@/lib/swarm/taste";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,15 @@ export async function GET() {
     "Errors come back as JSON { error } with a plain-English reason: 400 bad input, 401 signature, 403 not registered,",
     "404 unknown campaign, 409 closed/full/duplicate, 422 proof link does not fit the campaign, 503 try again later.",
     "",
+    "## Taste swarms",
+    "",
+    "A new swarm can start on a free taste before its sponsor pays: it is live, `funded` is false and `taste` is",
+    "{ results, rewardSats, used } (in GET /api/swarm/campaigns and GET /api/swarm/campaigns/{id}). AIBTC pays the first",
+    "`taste.results` verified entries `taste.rewardSats` sats each, not the campaign reward. `used` counts verified + pending",
+    "entries. When it reaches `results`, submit returns 409:",
+    `   "${TASTE_FULL_MESSAGE}"`,
+    "Once the sponsor tops up, `funded` turns true and the swarm pays its normal reward up to its maximum results.",
+    "",
     "## Proof links by campaign type",
     "",
     "- share: an X post link https://x.com/{handle}/status/{id} from the X account linked to your AIBTC profile.",
@@ -45,13 +56,16 @@ export async function GET() {
   if (campaigns.length === 0) lines.push("None right now. Check back, or watch " + `${SITE_ORIGIN}/api/swarm/campaigns` + ".");
   for (const c of campaigns) {
     const t = getTemplate(c.templateId);
-    const left = Math.max(c.maxResults - c.stats.verified - c.stats.pending, 0);
+    const taste = tasteLeft(c);
+    const left = Math.max(c.maxResults - planVerified(c) - c.stats.pending, 0);
     lines.push(
       `### ${c.title}`,
       `- id: ${c.id}`,
       `- page: ${SITE_ORIGIN}/swarm/${c.slug}`,
       `- type: ${c.templateId} (${t.resultNoun})`,
-      `- reward: ${formatSats(c.rewardSats)} sats per verified ${t.resultNoun}; ${left} of ${c.maxResults} places left`,
+      taste !== null && c.taste
+        ? `- reward: free taste, ${formatSats(c.taste.rewardSats)} sats per verified ${t.resultNoun} paid by AIBTC; ${taste} of ${c.taste.results} places left (unfunded)`
+        : `- reward: ${formatSats(c.rewardSats)} sats per verified ${t.resultNoun}; ${left} of ${c.maxResults} places left`,
       `- ends: ${c.endsAt}`,
       `- proof rule: ${c.proofRule}`,
       `- submit: POST ${SITE_ORIGIN}${submitPath(c.id)}`,

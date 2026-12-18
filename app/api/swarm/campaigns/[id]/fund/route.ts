@@ -2,13 +2,15 @@
  * POST /api/swarm/campaigns/{id}/fund  { txid }
  * Checks the Stacks transaction on Hiro: a confirmed sBTC transfer of at least
  * the campaign total to SWARM_PAY_TO with memo SWRM:{id}. On success the
- * campaign goes live and its end date is set from the funding time.
+ * campaign goes live and its end date is set from the funding time. A live
+ * taste swarm is topped up the same way (full plan); it keeps its start date.
  */
 import { NextResponse } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { dbCampaignDuration, dbFundCampaign, dbGetCampaign } from "@/lib/swarm/db";
 import { swarmDb } from "@/lib/swarm/data";
 import { TXID, checkFunding, normaliseTxid, type HiroTx } from "@/lib/swarm/fund";
+import { needsFunding } from "@/lib/swarm/taste";
 
 const HIRO_TX = "https://api.hiro.so/extended/v1/tx/";
 
@@ -41,8 +43,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return fail(503, "Campaign storage is unavailable right now. Try again shortly.");
   }
   if (!campaign || !meta || campaign.id !== id) return fail(404, "Campaign not found. Use the campaign id (sw_...).");
-  if (campaign.status === "live") return NextResponse.json({ campaign, alreadyFunded: true });
-  if (campaign.status !== "awaiting-payment") return fail(409, "This campaign is not awaiting payment.");
+  if (campaign.funded && campaign.status === "live") return NextResponse.json({ campaign, alreadyFunded: true });
+  if (!needsFunding(campaign)) return fail(409, "This campaign is not awaiting payment.");
 
   const headers: Record<string, string> = { Accept: "application/json" };
   const hiroKey = (env as CloudflareEnv & { HIRO_API_KEY?: string }).HIRO_API_KEY;

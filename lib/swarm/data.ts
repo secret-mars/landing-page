@@ -18,6 +18,20 @@ export async function swarmDb(): Promise<D1Database | null> {
   }
 }
 
+/**
+ * SWARM_PAY_TO: the Stacks address that receives campaign funding, or null
+ * when unset (or not a mainnet address), in which case no payment can be sent.
+ */
+export async function payToAddress(): Promise<string | null> {
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const v = (env as CloudflareEnv & { SWARM_PAY_TO?: string }).SWARM_PAY_TO;
+    return v && /^S[PM][0-9A-Z]{38,40}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Set when a D1 read failed this request and sample data was shown instead. */
 let lastReadFailed = false;
 

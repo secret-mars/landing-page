@@ -50,6 +50,8 @@ export const CAMPAIGNS: Campaign[] = [
     startsAt: "2026-12-12T15:00:00.000Z",
     endsAt: "2027-01-11T15:00:00.000Z",
     stats: { verified: 96, pending: 11, rejected: 23, agents: 71, paidSats: 96_000 },
+    funded: true,
+    taste: null,
   },
   {
     id: "sw_9q3t8v",
@@ -69,6 +71,8 @@ export const CAMPAIGNS: Campaign[] = [
     startsAt: "2026-12-08T12:00:00.000Z",
     endsAt: "2027-01-07T12:00:00.000Z",
     stats: { verified: 4, pending: 3, rejected: 2, agents: 7, paidSats: 100_000 },
+    funded: true,
+    taste: null,
   },
   {
     id: "sw_2h6p5c",
@@ -88,6 +92,8 @@ export const CAMPAIGNS: Campaign[] = [
     startsAt: "2026-11-20T15:00:00.000Z",
     endsAt: "2026-12-04T15:00:00.000Z",
     stats: { verified: 12, pending: 0, rejected: 9, agents: 19, paidSats: 96_000 },
+    funded: true,
+    taste: null,
   },
 ];
 

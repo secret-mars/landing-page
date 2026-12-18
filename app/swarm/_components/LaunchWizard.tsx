@@ -784,6 +784,8 @@ function draftCampaign(draft: CampaignDraft, id: string, startedAt: number): Cam
     startsAt: new Date(startedAt).toISOString(),
     endsAt: new Date(startedAt + draft.durationDays * 86_400_000).toISOString(),
     stats: { verified: 0, pending: 0, rejected: 0, agents: 0, paidSats: 0 },
+    funded: false,
+    taste: null,
   };
 }
 

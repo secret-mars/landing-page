@@ -34,7 +34,7 @@ export const LIMITS = {
 } as const;
 
 /** "Add a title." / "The title needs at least 8 characters (3 now)." */
-function lengthError(label: string, value: string, min: number, max: number): string | undefined {
+export function lengthError(label: string, value: string, min: number, max: number): string | undefined {
   const n = value.trim().length;
   if (n === 0) return `Add a ${label}.`;
   if (n < min) return `The ${label} needs at least ${min} characters (${n} now).`;
@@ -48,6 +48,19 @@ export function parseWhole(value: string): number | null {
   if (!/^\d+$/.test(cleaned)) return null;
   const n = Number(cleaned);
   return Number.isSafeInteger(n) ? n : null;
+}
+
+/** Optional https link (sponsor site, quick-launch link). Empty is fine. */
+export function validateLink(value: string): string | undefined {
+  const url = value.trim();
+  if (url && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(url)) return "Use a full link that starts with https://, or leave it empty.";
+  if (url.length > 200) return "The link can be at most 200 characters.";
+  return undefined;
+}
+
+/** First paragraph of the brief, used on cards and in meta descriptions. */
+export function summaryFromBrief(brief: string): string {
+  return brief.trim().split(/\n\s*\n/)[0].slice(0, 200);
 }
 
 export function validateTemplate(d: CampaignDraft): DraftErrors {
@@ -66,12 +79,8 @@ export function validateTask(d: CampaignDraft): DraftErrors {
     const msg = lengthError(label, String(d[field]), min, max);
     if (msg) errors[field] = msg;
   }
-  const url = d.sponsorUrl.trim();
-  if (url && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(url)) {
-    errors.sponsorUrl = "Use a full link that starts with https://, or leave it empty.";
-  } else if (url.length > 200) {
-    errors.sponsorUrl = "The link can be at most 200 characters.";
-  }
+  const urlError = validateLink(d.sponsorUrl);
+  if (urlError) errors.sponsorUrl = urlError;
   if (!(DURATION_OPTIONS as readonly number[]).includes(d.durationDays)) {
     errors.durationDays = "Pick how long the swarm runs.";
   }

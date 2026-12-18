@@ -37,12 +37,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ sid: st
   const problem = checkPayout((await res.json()) as HiroTx, {
     payFrom,
     recipient: target.agent_stx,
-    amountSats: target.reward_sats,
+    amountSats: target.amount_sats,
     campaignId: target.campaign_id,
   });
   if (problem) return fail(422, problem);
 
-  const result = await dbRecordPayout(db, { submissionId: sid, txid, amountSats: target.reward_sats });
+  const result = await dbRecordPayout(db, { submissionId: sid, txid, amountSats: target.amount_sats });
   if (result === "txid-used") return fail(409, "This transaction already paid another entry.");
   if (result === "not-payable") return fail(409, "This entry is not verified-and-unpaid.");
   return NextResponse.json({ ok: true, txid });

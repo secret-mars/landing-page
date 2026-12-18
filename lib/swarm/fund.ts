@@ -69,7 +69,7 @@ export function checkFunding(tx: HiroTx, campaignId: string, totalSats: number, 
   if (!amountRepr || !/^u\d+$/.test(amountRepr)) return { ok: false, status: 422, error: "Could not read the transfer amount." };
   const amount = BigInt(amountRepr.slice(1));
   if (amount < BigInt(totalSats)) {
-    return { ok: false, status: 422, error: `The transfer is ${amount} sats; this campaign needs ${totalSats} sats. Top-ups are not supported yet, so this transfer cannot fund it.` };
+    return { ok: false, status: 422, error: `The transfer is ${amount} sats; this campaign needs ${totalSats} sats. Partial payments are not supported, so this transfer cannot fund it.` };
   }
   return {
     ok: true,

@@ -10,6 +10,7 @@ import { swarmDb } from "@/lib/swarm/data";
 import { dbCampaignDuration, dbGetCampaign } from "@/lib/swarm/db";
 import { getBtcUsd } from "@/lib/swarm/rate";
 import { checkoutForm, satsToUsdCents } from "@/lib/swarm/stripe";
+import { needsFunding } from "@/lib/swarm/taste";
 
 function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -27,7 +28,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const [campaign, meta] = await Promise.all([dbGetCampaign(db, id), dbCampaignDuration(db, id)]).catch(() => [null, null] as const);
   if (!campaign || !meta || campaign.id !== id) return fail(404, "Campaign not found.");
-  if (campaign.status !== "awaiting-payment") return fail(409, "This campaign is not awaiting payment.");
+  if (!needsFunding(campaign)) return fail(409, "This campaign is not awaiting payment.");
 
   const rate = await getBtcUsd();
   if (!rate) return fail(503, "Could not get a BTC price right now. Try again shortly.");

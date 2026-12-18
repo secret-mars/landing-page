@@ -1,13 +1,14 @@
 /**
  * AIBTC Swarm campaigns.
- *   GET  /api/swarm/campaigns  -> live and ended campaigns (drafts and unpaid campaigns stay private)
+ *   GET  /api/swarm/campaigns  -> live and ended campaigns, taste swarms included (drafts and unpaid campaigns stay private)
  *   POST /api/swarm/campaigns  -> create an unpaid campaign; returns payment instructions and a one-time manage token
+ *   (quick launch with defaults and a free taste: POST /api/swarm/campaigns/quick)
  */
 import { NextRequest, NextResponse } from "next/server";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { isTemplateId, PAYMENT_METHODS, paymentMemo } from "@/lib/swarm/catalog";
 import { dbCreateCampaign } from "@/lib/swarm/db";
-import { listCampaigns, swarmDb } from "@/lib/swarm/data";
+import { listCampaigns, payToAddress, swarmDb } from "@/lib/swarm/data";
+import { readJsonObject, str } from "@/lib/swarm/http";
 import {
   parseWhole,
   validateBudget,
@@ -19,39 +20,18 @@ import {
 
 const MAX_BODY_BYTES = 16_384;
 
-async function payTo(): Promise<string | null> {
-  try {
-    const { env } = await getCloudflareContext({ async: true });
-    const v = (env as CloudflareEnv & { SWARM_PAY_TO?: string }).SWARM_PAY_TO;
-    return v && /^S[PM][0-9A-Z]{38,40}$/.test(v) ? v : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function GET() {
   const campaigns = await listCampaigns();
   return NextResponse.json({ campaigns }, { headers: { "Cache-Control": "public, max-age=30" } });
-}
-
-function str(v: unknown): string {
-  return typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
 }
 
 export async function POST(req: NextRequest) {
   const db = await swarmDb();
   if (!db) return NextResponse.json({ error: "Swarm storage is not configured on this deployment." }, { status: 503 });
 
-  const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) return NextResponse.json({ error: "Request body too large." }, { status: 413 });
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: "Body must be a JSON object." }, { status: 400 });
-  }
+  const read = await readJsonObject(req, MAX_BODY_BYTES);
+  if (!read.ok) return read.response;
+  const body = read.body;
 
   const draft: CampaignDraft = {
     templateId: str(body.templateId),
@@ -102,7 +82,7 @@ export async function POST(req: NextRequest) {
       campaign,
       // SWARM_PAY_TO is the Stacks address that receives campaign funding. Unset
       // on staging until custody is settled, so no payment can be sent.
-      payment: { method: draft.paymentMethod, memo: paymentMemo(campaign.id), address: await payTo() },
+      payment: { method: draft.paymentMethod, memo: paymentMemo(campaign.id), address: await payToAddress() },
       // Shown once. Only its SHA-256 is stored; it authorises the sponsor's manage page.
       manageToken,
       manageUrl: `/swarm/${campaign.slug}/manage#${manageToken}`,
