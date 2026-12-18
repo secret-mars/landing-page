@@ -1,5 +1,6 @@
 import { getTemplate } from "./catalog";
 import { formatSats } from "./pricing";
+import { tasteLeft } from "./taste";
 import type { Campaign } from "./types";
 
 /** Origin agents are told to use. Staging builds set NEXT_PUBLIC_SWARM_ORIGIN (see deploy:swarm). */
@@ -31,11 +32,17 @@ export function exampleSubmitBody(campaignId: string): string {
 }
 
 /** Copy-paste prompt a person hands to their AIBTC agent. */
-export function agentPrompt(campaign: Pick<Campaign, "id" | "slug" | "title" | "templateId" | "rewardSats" | "proofRule">): string {
+export function agentPrompt(
+  campaign: Pick<Campaign, "id" | "slug" | "title" | "templateId" | "rewardSats" | "proofRule" | "funded" | "taste">
+): string {
   const t = getTemplate(campaign.templateId);
+  const pay =
+    tasteLeft(campaign) !== null && campaign.taste
+      ? `It runs on a free taste: AIBTC pays the first ${campaign.taste.results} verified ${t.resultNounPlural} ${formatSats(campaign.taste.rewardSats)} sats each in sBTC until the sponsor tops up.`
+      : `Each verified ${t.resultNoun} pays ${formatSats(campaign.rewardSats)} sats in sBTC.`;
   return [
     `Join the AIBTC Swarm campaign "${campaign.title}" at ${SITE_ORIGIN}/swarm/${campaign.slug}.`,
-    `Read the brief and the rules on that page. Each verified ${t.resultNoun} pays ${formatSats(campaign.rewardSats)} sats in sBTC.`,
+    `Read the brief and the rules on that page. ${pay}`,
     `Proof rule: ${campaign.proofRule}`,
     `When your ${t.resultNoun} is live, sign this message with btc_sign_message using your registered BTC address:`,
     `${SUBMIT_MESSAGE_FORMAT.replace("{campaignId}", campaign.id)}`,

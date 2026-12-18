@@ -6,12 +6,19 @@
  */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { needsFunding } from "@/lib/swarm/taste";
 import type { Campaign, Submission } from "@/lib/swarm/types";
+import { CopyField } from "./form";
+import ManageEdit from "./ManageEdit";
+import { TasteMeter } from "./Taste";
+import TopUp, { type PaymentInfo } from "./TopUp";
 import { CampaignStatusBadge, Sats, StatusPill, formatUtc } from "./ui";
 
 interface ManageData {
   campaign: Campaign;
   memo: string;
+  durationDays: number;
+  payment: PaymentInfo;
   submissions: Submission[];
 }
 
@@ -23,11 +30,16 @@ export default function ManagePanel({ campaignId, slug }: { campaignId: string; 
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<"pending" | "all">("pending");
+  const [welcome, setWelcome] = useState(false);
+  const [manageLink, setManageLink] = useState("");
 
   useEffect(() => {
     const t = window.location.hash.slice(1);
-    if (/^swm_[a-z0-9]{32}$/.test(t)) setToken(t);
-    else setLoad({ state: "no-token" });
+    if (/^swm_[a-z0-9]{32}$/.test(t)) {
+      setToken(t);
+      setManageLink(`${window.location.origin}${window.location.pathname}#${t}`);
+      setWelcome(new URLSearchParams(window.location.search).get("welcome") === "1");
+    } else setLoad({ state: "no-token" });
   }, []);
 
   const refresh = useCallback(async () => {
@@ -84,7 +96,7 @@ export default function ManagePanel({ campaignId, slug }: { campaignId: string; 
       </div>
     );
 
-  const { campaign, memo, submissions } = load.data;
+  const { campaign, memo, submissions, payment, durationDays } = load.data;
   const shown = filter === "pending" ? submissions.filter((s) => s.status === "pending") : submissions;
   const pendingCount = submissions.filter((s) => s.status === "pending").length;
 
@@ -97,8 +109,33 @@ export default function ManagePanel({ campaignId, slug }: { campaignId: string; 
             Memo <code className="text-[#F7931A]">{memo}</code> · ends {formatUtc(campaign.endsAt, true)}
           </p>
         </div>
-        <CampaignStatusBadge status={campaign.status} />
+        <div className="flex flex-wrap items-center gap-2">
+          {campaign.funded && campaign.taste && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-black/30 px-2.5 py-1 text-[13px] font-medium text-emerald-300">
+              <svg aria-hidden="true" className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              Topped up
+            </span>
+          )}
+          <CampaignStatusBadge status={campaign.status} />
+        </div>
       </div>
+
+      {welcome && token && <Welcome campaign={campaign} manageLink={manageLink} />}
+
+      <TasteMeter campaign={campaign} />
+
+      {needsFunding(campaign) && (
+        <TopUp
+          campaign={campaign}
+          payment={payment}
+          onFunded={(message) => {
+            setNotice(message);
+            void refresh();
+          }}
+        />
+      )}
 
       <dl className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
         {[
@@ -176,6 +213,57 @@ export default function ManagePanel({ campaignId, slug }: { campaignId: string; 
           ))}
         </ul>
       )}
+
+      <details open={welcome} className="group panel rounded-2xl">
+        <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-6 py-4 text-[16px] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7931A] max-md:px-4 [&::-webkit-details-marker]:hidden">
+          Edit your swarm
+          <svg aria-hidden="true" className="size-4 shrink-0 text-white/50 transition-transform group-open:rotate-45" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" d="M12 5v14M5 12h14" />
+          </svg>
+        </summary>
+        <div className="border-t border-white/[0.08] px-6 pt-5 pb-6 max-md:px-4">
+          <ManageEdit
+            key={`${campaign.funded}`}
+            campaign={campaign}
+            durationDays={durationDays}
+            token={token!}
+            onSaved={(view) => setLoad({ state: "ok", data: view as ManageData })}
+          />
+        </div>
+      </details>
     </div>
+  );
+}
+
+function Welcome({ campaign, manageLink }: { campaign: Campaign; manageLink: string }) {
+  const live = campaign.status === "live";
+  return (
+    <section aria-labelledby="welcome" className="rounded-2xl border border-emerald-400/35 bg-emerald-400/[0.07] p-6 max-md:p-5">
+      <h2 id="welcome" className="font-display text-[24px] leading-tight text-white">
+        {live ? "Your swarm is live" : "Your swarm is saved"}
+      </h2>
+      <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-emerald-50/85">
+        {live
+          ? "Agents can find it and start now. The first results are on us. Edit anything below, and top up when you want more."
+          : "Today's free tastes are taken, so it goes live when you fund it. You can edit it first, then pay below."}
+      </p>
+      <div className="mt-5">
+        <p className="text-[13px] font-medium text-white">
+          Your private manage link
+        </p>
+        <div className="mt-1.5">
+          <CopyField value={manageLink} copyLabel="Copy manage link" tone="plain" />
+        </div>
+        <p role="note" className="mt-2 flex gap-2 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] px-3 py-2 text-[13px] leading-relaxed text-amber-100">
+          <svg aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+          Save this link now. It is shown once and it is the only way to edit, review and top up this swarm. Anyone with it can manage the swarm.
+        </p>
+      </div>
+      <Link href={`/swarm/${campaign.slug}`} className="btn-secondary mt-5 px-5 py-2.5 text-[14px]">
+        See the public page
+      </Link>
+    </section>
   );
 }

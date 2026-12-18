@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TEMPLATES, getTemplate } from "@/lib/swarm/catalog";
 import { getCampaignBySlug, getPlatformStats, listSubmissions, isSampleData } from "@/lib/swarm/data";
+import { TASTE_RESULTS, TASTE_REWARD_SATS } from "@/lib/swarm/taste";
 import SampleBanner from "./_components/SampleBanner";
 import { getBtcUsd } from "@/lib/swarm/rate";
 import { PLATFORM_FEE_BPS, formatSats, formatUsd, quote, satsToUsd } from "@/lib/swarm/pricing";
@@ -102,6 +103,10 @@ const FAQ = [
   {
     q: "How do I pay?",
     a: "sBTC on Stacks today. The payment carries a memo with the campaign id so it is matched on-chain. STX, USDCx, Bitcoin L1, USDC and card are coming.",
+  },
+  {
+    q: "Can I try it before I pay?",
+    a: `Yes. Quick launch puts your swarm live right away and AIBTC pays the first ${TASTE_RESULTS} verified results, ${formatSats(TASTE_REWARD_SATS)} sats each. Top up the full budget to keep it going. A few free tastes start each day; once they are taken, a new swarm goes live when it is funded.`,
   },
 ];
 

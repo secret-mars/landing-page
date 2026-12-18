@@ -1,21 +1,11 @@
 "use client";
 
-import { useContext, createContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useContext, createContext, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import CopyButton from "../../components/CopyButton";
 import { PAYMENT_METHODS, TEMPLATES, getTemplate, isTemplateId, paymentMemo } from "@/lib/swarm/catalog";
-import {
-  PLATFORM_FEE_BPS,
-  REWARD_MIN_SATS,
-  SATS_PER_BTC,
-  formatSats,
-  formatUsd,
-  quote,
-  satsToUsd,
-} from "@/lib/swarm/pricing";
+import { PLATFORM_FEE_BPS, REWARD_MIN_SATS, formatSats, formatUsd, quote, satsToUsd } from "@/lib/swarm/pricing";
 import type { Campaign, TemplateId } from "@/lib/swarm/types";
 import {
-  DURATION_OPTIONS,
   LIMITS,
   parseWhole,
   validateBudget,
@@ -27,6 +17,7 @@ import {
   type DraftField,
 } from "@/lib/swarm/validate";
 import CampaignView from "./CampaignView";
+import { CopyField, DurationField, FieldError, NumberField, SatsAmount, TextField, UsdEstimate, useBtcUsd } from "./form";
 import TemplateIcon from "./TemplateIcon";
 import { ArrowIcon } from "./ui";
 
@@ -116,17 +107,7 @@ export default function LaunchWizard({ initialTemplate }: { initialTemplate: Tem
   const [created, setCreated] = useState<CreatedCampaign | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [btcUsd, setBtcUsd] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/swarm/rate")
-      .then((r) => r.json() as Promise<{ btcUsd?: number | null }>)
-      .then((d) => live && typeof d.btcUsd === "number" && setBtcUsd(d.btcUsd))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
+  const btcUsd = useBtcUsd();
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isFirstRender = useRef(true);
@@ -382,86 +363,6 @@ function Stepper({ step, furthest, onSelect }: { step: Step; furthest: Step; onS
 
 /* ------------------------------------------------------------------ */
 
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} className="mt-1.5 text-[13px] text-rose-300">
-      {message}
-    </p>
-  );
-}
-
-const inputCls =
-  "w-full rounded-xl border bg-black/50 px-4 py-3 text-[15px] text-white placeholder:text-white/30 transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#F7931A]";
-
-function borderFor(error?: string) {
-  return error ? "border-rose-400/60" : "border-white/[0.12] hover:border-white/25";
-}
-
-function TextField({
-  field,
-  label,
-  hint,
-  value,
-  onChange,
-  error,
-  limit,
-  multiline,
-  rows = 4,
-  placeholder,
-}: {
-  field: DraftField;
-  label: string;
-  hint?: string;
-  value: string;
-  onChange: (v: string) => void;
-  error?: string;
-  limit?: { min: number; max: number };
-  multiline?: boolean;
-  rows?: number;
-  placeholder?: string;
-}) {
-  const id = `field-${field}`;
-  const hintId = `${id}-hint`;
-  const errId = `${id}-error`;
-  const describedBy = [hint ? hintId : null, error ? errId : null].filter(Boolean).join(" ") || undefined;
-  const common = {
-    id,
-    name: field,
-    value,
-    placeholder,
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": describedBy,
-    className: `${inputCls} ${borderFor(error)}`,
-  } as const;
-  const count = value.trim().length;
-  return (
-    <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-[14px] font-medium text-white">
-          {label}
-        </label>
-        {limit && (
-          <span className={`text-[12px] tabular-nums ${count > limit.max ? "text-rose-300" : "text-white/60"}`} aria-hidden="true">
-            {count}/{limit.max}
-          </span>
-        )}
-      </div>
-      {hint && (
-        <p id={hintId} className="mb-2 text-[13px] text-white/50">
-          {hint}
-        </p>
-      )}
-      {multiline ? (
-        <textarea {...common} rows={rows} onChange={(e) => onChange(e.target.value)} className={`${common.className} resize-y leading-relaxed`} />
-      ) : (
-        <input {...common} type="text" onChange={(e) => onChange(e.target.value)} />
-      )}
-      <FieldError id={errId} message={error} />
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 
 function TemplateStep({ value, error, onChange }: { value: string; error?: string; onChange: (id: TemplateId) => void }) {
@@ -572,89 +473,12 @@ function TaskStep({ draft, errors, update }: { draft: CampaignDraft; errors: Dra
         multiline
         rows={3}
       />
-      <fieldset aria-describedby={errors.durationDays ? "field-durationDays-error" : undefined}>
-        <legend className="mb-2 text-[14px] font-medium text-white">How long it runs</legend>
-        <div className="flex flex-wrap gap-2">
-          {DURATION_OPTIONS.map((days, i) => (
-            <label
-              key={days}
-              className={`cursor-pointer rounded-xl border px-4 py-2.5 text-[14px] tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#F7931A] ${
-                draft.durationDays === days
-                  ? "border-[#F7931A]/70 bg-[#F7931A]/[0.1] text-white"
-                  : "border-white/[0.12] text-white/65 hover:border-white/25"
-              }`}
-            >
-              <input
-                type="radio"
-                name="durationDays"
-                id={i === 0 ? "field-durationDays" : undefined}
-                value={days}
-                checked={draft.durationDays === days}
-                onChange={() => update("durationDays", days)}
-                className="sr-only"
-              />
-              {days} days
-            </label>
-          ))}
-        </div>
-        <FieldError id="field-durationDays-error" message={errors.durationDays} />
-      </fieldset>
+      <DurationField value={draft.durationDays} onChange={(days) => update("durationDays", days)} error={errors.durationDays} />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-
-function NumberField({
-  field,
-  label,
-  hint,
-  value,
-  onChange,
-  error,
-  suffix,
-  children,
-}: {
-  field: DraftField;
-  label: string;
-  hint: string;
-  value: string;
-  onChange: (v: string) => void;
-  error?: string;
-  suffix: string;
-  children?: ReactNode;
-}) {
-  const id = `field-${field}`;
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-[14px] font-medium text-white">
-        {label}
-      </label>
-      <p id={`${id}-hint`} className="mb-2 text-[13px] text-white/50">
-        {hint}
-      </p>
-      <div className="relative">
-        <input
-          id={id}
-          name={field}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
-          className={`${inputCls} ${borderFor(error)} pr-20 text-[18px] tabular-nums`}
-        />
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-[14px] text-white/45">
-          {suffix}
-        </span>
-      </div>
-      {children}
-      <FieldError id={`${id}-error`} message={error} />
-    </div>
-  );
-}
 
 function BudgetStep({
   draft,
@@ -734,8 +558,7 @@ function BudgetStep({
         <p className="mt-4 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-[13px] text-white/60">
           {btcUsd ? (
             <>
-              About <span className="tabular-nums text-white/85">{formatUsd(satsToUsd(q.totalSats, btcUsd))}</span> at $
-              {Math.round(btcUsd).toLocaleString("en-US")} per BTC (Coinbase, live); the exact amount is set when you pay.
+              <UsdEstimate sats={q.totalSats} btcUsd={btcUsd} /> The exact amount is set when you pay.
             </>
           ) : (
             "The dollar amount is set at the live BTC price when you pay."
@@ -830,14 +653,10 @@ function PaymentStep({
   const memo = paymentMemo(campaignId);
   const method = PAYMENT_METHODS.find((m) => m.id === draft.paymentMethod);
   const usd = btcUsd ? formatUsd(satsToUsd(q.totalSats, btcUsd)) : null;
-  const btc = (q.totalSats / SATS_PER_BTC).toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
 
   const amount =
     draft.paymentMethod === "sbtc" ? (
-      <>
-        <span className="tabular-nums text-white">{formatSats(q.totalSats)} sats</span>{" "}
-        <span className="text-white/50">({btc} sBTC)</span>
-      </>
+      <SatsAmount sats={q.totalSats} />
     ) : (
       <>
         Quoted at a live rate when you confirm.{usd && <span className="text-white/50"> About {usd}.</span>}
@@ -917,9 +736,8 @@ function PaymentStep({
           </div>
           <div>
             <dt className="text-[12px] text-white/50">Memo (required)</dt>
-            <dd className="mt-1 flex items-center gap-2">
-              <code className="flex-1 rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2 text-[14px] text-[#F7931A]">{memo}</code>
-              <CopyButton text={memo} variant="icon" label="" ariaLabel="Copy memo" />
+            <dd className="mt-1">
+              <CopyField value={memo} copyLabel="Copy memo" />
             </dd>
             <p className="mt-1.5 text-[12px] text-white/50">The memo ties the payment to this swarm. Without it the payment cannot be matched.</p>
           </div>
@@ -942,28 +760,18 @@ function PaymentStep({
             {created.payment.address ? (
               <div>
                 <p className="text-[12px] text-emerald-200/70">Send to</p>
-                <p className="mt-1 flex items-center gap-2">
-                  <code className="flex-1 break-all rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2 text-white">{created.payment.address}</code>
-                  <CopyButton text={created.payment.address} variant="icon" label="" ariaLabel="Copy payment address" />
-                </p>
+                <div className="mt-1">
+                  <CopyField value={created.payment.address} copyLabel="Copy payment address" tone="plain" />
+                </div>
               </div>
             ) : (
               <p>Staging: the payment address is not open yet, so nothing can be charged.</p>
             )}
             <div>
               <p className="text-[12px] text-emerald-200/70">Your private manage link (shown once, save it now)</p>
-              <p className="mt-1 flex items-center gap-2">
-                <code className="flex-1 break-all rounded-lg border border-white/[0.1] bg-black/50 px-3 py-2 text-white">
-                  {typeof window !== "undefined" ? window.location.origin : ""}
-                  {created.manageUrl}
-                </code>
-                <CopyButton
-                  text={`${typeof window !== "undefined" ? window.location.origin : ""}${created.manageUrl}`}
-                  variant="icon"
-                  label=""
-                  ariaLabel="Copy manage link"
-                />
-              </p>
+              <div className="mt-1">
+                <CopyField value={`${typeof window !== "undefined" ? window.location.origin : ""}${created.manageUrl}`} copyLabel="Copy manage link" tone="plain" />
+              </div>
             </div>
           </div>
         )}

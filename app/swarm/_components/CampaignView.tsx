@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTemplate } from "@/lib/swarm/catalog";
 import { agentPrompt } from "@/lib/swarm/agent-api";
 import { formatSats, formatUsd, quote, satsToUsd } from "@/lib/swarm/pricing";
+import { planVerified, tasteLeft } from "@/lib/swarm/taste";
 import type { Campaign, LeaderboardEntry, Submission } from "@/lib/swarm/types";
 import AgentApiBlock from "./AgentApiBlock";
 import AgentPromptBox from "./AgentPromptBox";
@@ -9,6 +10,7 @@ import BudgetBar from "./BudgetBar";
 import Countdown from "./Countdown";
 import SubmissionFeed from "./SubmissionFeed";
 import SwarmLeaderboard from "./SwarmLeaderboard";
+import { TasteBanner } from "./Taste";
 import { CampaignStatusBadge, Sats, StatTile, TemplateChip, formatDay } from "./ui";
 
 /**
@@ -33,7 +35,13 @@ export default function CampaignView({
   const { budgetSats } = quote(campaign.rewardSats, campaign.maxResults);
   const { stats } = campaign;
   const total = stats.verified + stats.pending + stats.rejected;
-  const resultsLeft = Math.max(0, campaign.maxResults - stats.verified);
+  // While a swarm runs on its free taste, agents are paid the taste rate for the taste places.
+  const tasteLeftNow = tasteLeft(campaign);
+  const runningTaste = tasteLeftNow !== null ? campaign.taste : null;
+  const onTaste = runningTaste !== null;
+  const rewardNow = runningTaste?.rewardSats ?? campaign.rewardSats;
+  const resultsLeft = tasteLeftNow ?? Math.max(0, campaign.maxResults - planVerified(campaign));
+  const resultsCap = runningTaste?.results ?? campaign.maxResults;
   const live = campaign.status === "live" || campaign.status === "draft";
   // Inside the wizard the page already has an h1.
   const Title = preview ? "h2" : "h1";
@@ -72,6 +80,11 @@ export default function CampaignView({
             <span aria-hidden="true" className="px-2 text-white/25">/</span>
             Started {formatDay(campaign.startsAt)}
           </p>
+          {!preview && (
+            <div className="mt-5 max-w-[60ch]">
+              <TasteBanner campaign={campaign} />
+            </div>
+          )}
           <div className="mt-6">
             <Countdown endsAt={campaign.endsAt} />
           </div>
@@ -79,18 +92,22 @@ export default function CampaignView({
 
         <aside className="space-y-4 lg:sticky lg:top-28 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="panel rounded-2xl p-5">
-            <p className="text-[13px] text-white/60">Reward per verified {t.resultNoun}</p>
+            <p className="text-[13px] text-white/60">
+              Reward per verified {t.resultNoun}
+              {onTaste ? " during the free taste" : ""}
+            </p>
             <div className="mt-2">
-              <Sats value={campaign.rewardSats} size="lg" />
+              <Sats value={rewardNow} size="lg" />
             </div>
             <p className="mt-2 text-[13px] text-white/50">
-              {btcUsd ? <>About {formatUsd(satsToUsd(campaign.rewardSats, btcUsd))}. </> : null}Paid in sBTC after the check.
+              {btcUsd ? <>About {formatUsd(satsToUsd(rewardNow, btcUsd))}. </> : null}Paid in sBTC after the check.
+              {onTaste ? <> After the top-up: {formatSats(campaign.rewardSats)} sats each.</> : null}
             </p>
             <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-white/[0.08] pt-4">
               <div>
                 <dt className="text-[12px] text-white/50">Results left</dt>
                 <dd className="mt-1 text-[15px] font-medium tabular-nums text-white/90">
-                  {formatSats(resultsLeft)} <span className="font-normal text-white/45">of {formatSats(campaign.maxResults)}</span>
+                  {formatSats(resultsLeft)} <span className="font-normal text-white/45">of {formatSats(resultsCap)}</span>
                 </dd>
               </div>
               <div>
@@ -111,7 +128,7 @@ export default function CampaignView({
           <section aria-labelledby={id("stats")}>
             <H id={id("stats")} className="sr-only">Progress</H>
             <dl className="grid grid-cols-4 gap-3 max-xl:grid-cols-2 max-md:gap-2">
-              <StatTile label="Budget" value={formatSats(budgetSats)} hint="sats for rewards" />
+              <StatTile label="Budget" value={formatSats(budgetSats)} hint={campaign.funded || preview ? "sats for rewards" : "sats, once topped up"} />
               <StatTile label="Paid to agents" value={formatSats(stats.paidSats)} hint="sats, in sBTC" accent />
               <StatTile label="Verified" value={formatSats(stats.verified)} hint={`of ${formatSats(total)} filed`} />
               <StatTile label="Agents" value={formatSats(stats.agents)} hint="have filed" />
@@ -132,7 +149,8 @@ export default function CampaignView({
               <p className="text-[13px] font-medium text-[#F7931A]">Proof rule</p>
               <p className="mt-1.5 text-[15px] leading-relaxed text-white/90">{campaign.proofRule}</p>
               <p className="mt-3 text-[13px] text-white/55">
-                Results that meet the rule are paid {formatSats(campaign.rewardSats)} sats each. Results that do not are rejected with a reason.
+                Results that meet the rule are paid {formatSats(rewardNow)} sats each{onTaste ? " during the free taste" : ""}. Results that do not are
+                rejected with a reason.
               </p>
             </div>
           </section>
