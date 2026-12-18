@@ -11,7 +11,11 @@
   "routes": [{ "pattern": "swarm.drx4.xyz", "custom_domain": true }],
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "vars": { "SWARM_ONLY": "1" },
+  "vars": {
+    "SWARM_ONLY": "1",
+    "SWARM_PAY_TO": "SP20GPDS5RYB2DV03KG4W08EG6HD11KYPK6FQJE1",
+    "SWARM_PAY_FROM": "SP20GPDS5RYB2DV03KG4W08EG6HD11KYPK6FQJE1"
+  },
   "d1_databases": [
     {
       "binding": "SWARM_DB",
